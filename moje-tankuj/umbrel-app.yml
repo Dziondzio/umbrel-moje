@@ -2,7 +2,7 @@ manifestVersion: 1
 id: moje-tankuj
 category: automation
 name: Tankuj
-version: "1.0.2"
+version: "1.0.3"
 tagline: Dziennik tankowań i kosztów auta
 description: >-
   Tankowania, spalanie, koszty, przypomnienia i import z Fuelio.

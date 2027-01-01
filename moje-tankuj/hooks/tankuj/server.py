@@ -24,6 +24,17 @@ def db():
     c.execute("PRAGMA foreign_keys=ON")
     return c
 
+def drop_root():
+    """Kontener startuje jako root tylko po to, by oddać folder danych użytkownikowi 1000."""
+    if os.getuid() != 0:
+        return
+    os.makedirs(DATA, exist_ok=True)
+    for path in [DATA, *(os.path.join(DATA, n) for n in os.listdir(DATA))]:
+        os.chown(path, 1000, 1000, follow_symlinks=False)
+    os.setgroups([])
+    os.setgid(1000)
+    os.setuid(1000)
+
 def init():
     os.makedirs(DATA, exist_ok=True)
     sql = {int: "INTEGER", float: "REAL", str: "TEXT"}
@@ -254,6 +265,7 @@ class Handler(BaseHTTPRequestHandler):
     do_POST = do_PUT = do_DELETE = change
 
 if __name__ == "__main__":
+    drop_root()
     init()
     port = int(os.environ.get("PORT", 8000))
     print(f"Tankuj działa na porcie {port}")
