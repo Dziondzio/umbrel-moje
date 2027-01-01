@@ -1,0 +1,19 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: moje-tankuj_web_1
+      APP_PORT: 8000
+
+  web:
+    image: python:3.12-alpine
+    restart: on-failure
+    user: "1000:1000"
+    command: ["python", "-u", "/app/server.py"]
+    volumes:
+      # kod leży w hooks/, bo ten folder umbrelOS podmienia przy aktualizacji
+      - ${APP_DATA_DIR}/hooks/tankuj:/app:ro
+      - ${APP_DATA_DIR}/data:/data
+    environment:
+      DATA_DIR: /data

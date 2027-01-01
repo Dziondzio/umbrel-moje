@@ -1,0 +1,21 @@
+manifestVersion: 1
+id: moje-tankuj
+category: automation
+name: Tankuj
+version: "1.0.2"
+tagline: Dziennik tankowań i kosztów auta
+description: >-
+  Tankowania, spalanie, koszty, przypomnienia i import z Fuelio.
+  Dane zostają na Twoim Umbrelu.
+developer: ja
+website: https://github.com
+dependencies: []
+repo: https://github.com
+support: https://github.com
+port: 8765
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: ja
+submission: https://github.com

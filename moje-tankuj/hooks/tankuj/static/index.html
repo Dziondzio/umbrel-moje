@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tankuj</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--fg:#15181d;--mut:#68707c;--line:#e2e5ea;--acc:#b86e00;--on:#fff;--bad:#c0362c}
+@media(prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1f26;--fg:#e9ecf1;--mut:#929ba8;--line:#2a313b;--acc:#f5a524;--on:#111418;--bad:#ff7b72}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:12px 14px 40px}
+header{display:flex;gap:8px;align-items:center;margin-bottom:10px}header select{flex:1;min-width:0}
+nav{display:flex;gap:4px;overflow-x:auto;margin-bottom:12px}
+nav button{flex:1;font-size:14px;background:none;color:var(--mut);border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 4px}
+nav button.on{color:var(--fg);border-color:var(--acc)}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+button{cursor:pointer}button.main{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600;width:100%;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.grid .card{margin:0}
+.big{font-size:24px;font-weight:700}.mut{color:var(--mut);font-size:13px}
+.row{display:flex;justify-content:space-between;gap:10px;cursor:pointer}.row>div:last-child{text-align:right;white-space:nowrap}
+.bad{color:var(--bad)}svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px}
+dialog{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:16px;width:min(440px,94vw);padding:16px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:8px}label input,label select{width:100%;display:block;margin-top:3px}
+label.check{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--fg)}label.check input{width:20px;height:20px;margin:0}
+.btns{display:flex;gap:8px;margin-top:12px}.btns button{flex:1}
+</style></head><body><main>
+<header><select id="car" aria-label="Auto"></select><button id="addCar">+ Auto</button></header>
+<nav id="nav"></nav><div id="view"></div>
+<input type="file" id="file" accept=".csv,text/csv" hidden>
+</main><dialog id="dlg"></dialog>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(n,d=2)=>n==null||!isFinite(n)?'–':n.toLocaleString('pl-PL',{minimumFractionDigits:d,maximumFractionDigits:d});
+const zl=n=>nf(n)+' zł';
+const now=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16).replace('T',' ')};
+let S,tab='fills',car=+(localStorage.getItem('car')||0);
+
+async function api(method,url,body){
+  const r=await fetch(url,{method,headers:{'X-Tankuj':'1','Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  const j=await r.json().catch(()=>({error:'Błąd serwera ('+r.status+')'}));
+  if(!r.ok)throw new Error(j.error);return j;
+}
+async function load(){S=await api('GET','/api/state');if(!S.vehicles.some(v=>v.id===car))car=S.vehicles[0]?.id||0;render()}
+const mine=t=>S[t].filter(x=>x.vehicle_id===car);
+const vehicle=()=>S.vehicles.find(v=>v.id===car);
+const fuelName=t=>(t===2?vehicle().fuel2:vehicle().fuel1)||'Paliwo';
+
+/* Spalanie liczone od pełnego do pełnego, osobno dla każdego baku.
+   Pominięte tankowanie zeruje licznik. */
+function analyze(fills){
+  const out=fills.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.odo-b.odo).map(f=>({...f}));
+  const last={},acc={};
+  for(const f of out){
+    const t=f.tank;
+    if(f.missed){delete last[t];acc[t]=0}
+    acc[t]=(acc[t]||0)+f.liters;
+    if(!f.full)continue;
+    if(last[t]!=null&&f.odo>last[t]){f.dist=f.odo-last[t];f.used=acc[t];f.cons=f.used/f.dist*100}
+    last[t]=f.odo;acc[t]=0;
+  }
+  return out;
+}
+/* Szacunek: paliwo z poprzednich tankowań / km przejechane od nich.
+   Zakłada, że w baku jest teraz mniej więcej tyle, co wtedy. */
+function estimate(fills,window){
+  for(let i=1;i<fills.length;i++){
+    let from=i;
+    while(from>0&&i-from<window&&!fills[from].missed)from--;
+    const dist=fills[i].odo-fills[from].odo;
+    if(from<i&&dist>0&&fills[from].odo>0)fills[i].est=fills.slice(from,i).reduce((s,x)=>s+x.liters,0)/dist*100;
+  }
+}
+function totals(){
+  const f=analyze(mine('fills')),c=mine('costs');
+  const fuel=f.reduce((s,x)=>s+x.total,0),other=c.reduce((s,x)=>s+x.amount,0);
+  const odos=[...f,...c].map(x=>x.odo).filter(x=>x>0);
+  const dist=odos.length?Math.max(...odos)-Math.min(...odos):0;
+  // koszt paliwa na km: bez pierwszego tankowania, bo ono poprzedza przejechany dystans
+  const fo=f.filter(x=>x.odo>0).sort((a,b)=>a.odo-b.odo);
+  const fdist=fo.length>1?fo.at(-1).odo-fo[0].odo:0;
+  const per100=fdist?(fo.reduce((s,x)=>s+x.total,0)-fo[0].total)/fdist*100:null;
+  const avg={};
+  if(!vehicle().fuel2){
+    const all=f.map(x=>({...x}));estimate(all,Infinity);avg[1]=all.at(-1)?.est;
+    estimate(f,5);
+  }
+  const tanks={};
+  for(const x of f){const t=tanks[x.tank]??={d:0,l:0};if(x.dist){t.d+=x.dist;t.l+=x.used}}
+  return{f,fuel,other,dist,per100,tanks,avg,maxOdo:odos.length?Math.max(...odos):0};
+}
+
+function bars(data,unit){
+  if(!data.length)return'<div class="mut">Brak danych</div>';
+  const W=340,H=130,max=Math.max(...data.map(d=>d[1]))||1,w=W/data.length;
+  return`<svg viewBox="0 0 ${W} ${H+28}">`+data.map(([l,v],i)=>{const h=v/max*(H-16),x=i*w;
+    return`<rect x="${x+w*.15}" y="${H-h}" width="${w*.7}" height="${h}" rx="3" fill="var(--acc)"><title>${l}: ${nf(v)} ${unit}</title></rect>
+    <text x="${x+w/2}" y="${H-h-4}" text-anchor="middle">${data.length<=8?nf(v,unit==='zł'?0:1):''}</text>
+    <text x="${x+w/2}" y="${H+16}" text-anchor="middle">${data.length<=8||i%2===0?l:''}</text>`}).join('')+'</svg>';
+}
+const item=(kind,id,a,b,c,d)=>`<div class="card row" data-kind="${kind}" data-id="${id}"><div><b>${a}</b><div class="mut">${b}</div></div><div><b>${c}</b><div class="mut">${d}</div></div></div>`;
+const due=r=>{
+  const days=r.due_date?Math.ceil((new Date(r.due_date)-new Date(now().slice(0,10)))/864e5):null;
+  const km=r.due_odo?r.due_odo-totals().maxOdo:null;
+  const txt=[days!=null&&(days<0?`po terminie ${-days} dni`:`za ${days} dni`),km!=null&&(km<0?`przekroczone o ${nf(-km,0)} km`:`za ${nf(km,0)} km`)].filter(Boolean).join(', ');
+  return{txt,soon:(days!=null&&days<=30)||(km!=null&&km<=1000),days:days??9e9};
+};
+
+const TABS={fills:'Tankowania',costs:'Koszty',stats:'Statystyki',reminders:'Terminy',data:'Dane'};
+function render(){
+  $('#car').innerHTML=S.vehicles.map(v=>`<option value="${v.id}" ${v.id===car?'selected':''}>${esc(v.name)}${v.plate?' · '+esc(v.plate):''}</option>`).join('');
+  $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
+  const V=$('#view');
+  if(!car){V.innerHTML=`<div class="card">Dodaj pierwsze auto albo zaimportuj plik CSV z Fuelio.</div><button class="main" id="imp">Importuj z Fuelio</button>`;return}
+  const T=totals();
+  const alerts=mine('reminders').map(r=>({r,...due(r)})).filter(x=>x.soon)
+    .map(x=>`<div class="card bad">⏰ ${esc(x.r.title)}: ${x.txt}</div>`).join('');
+  let h='';
+  if(tab==='fills'){
+    h=alerts+`<button class="main" data-new="fills">+ Tankowanie</button>`+T.f.slice().reverse().map(f=>item('fills',f.id,
+      `${esc(f.date.slice(0,10))} · ${nf(f.odo,0)} km`,
+      `${esc(fuelName(f.tank))} · ${nf(f.liters)} l${f.full?'':' · częściowe'}${f.station?' · '+esc(f.station):''}`,
+      zl(f.total),f.cons?nf(f.cons)+' l/100':f.est?'≈ '+nf(f.est)+' l/100':zl(f.total/f.liters)+'/l')).join('');
+  }else if(tab==='costs'){
+    h=`<button class="main" data-new="costs">+ Koszt</button>`+mine('costs').sort((a,b)=>b.date.localeCompare(a.date)).map(c=>item('costs',c.id,
+      esc(c.title||c.category),`${esc(c.date.slice(0,10))} · ${esc(c.category)}`,zl(c.amount),c.odo?nf(c.odo,0)+' km':'')).join('');
+  }else if(tab==='stats'){
+    const k=(label,val)=>`<div class="card"><div class="mut">${label}</div><div class="big">${val}</div></div>`;
+    const months={};
+    for(const x of T.f)months[x.date.slice(0,7)]=(months[x.date.slice(0,7)]||0)+x.total;
+    for(const x of mine('costs'))months[x.date.slice(0,7)]=(months[x.date.slice(0,7)]||0)+x.amount;
+    const lab=m=>m.slice(5,7)+'.'+m.slice(2,4);
+    h='<div class="grid">'+Object.entries(T.tanks).map(([t,v])=>k(`Spalanie ${esc(fuelName(+t))}`,v.d?nf(v.l/v.d*100)+' l/100':T.avg[t]?'≈ '+nf(T.avg[t])+' l/100':'–')).join('')
+      +k('Paliwo na 100 km',T.per100==null?'–':zl(T.per100))+k('Wszystko na 1 km',T.dist?zl((T.fuel+T.other)/T.dist):'–')
+      +k('Paliwo razem',zl(T.fuel))+k('Inne koszty',zl(T.other))+k('Przejechane',nf(T.dist,0)+' km')+'</div>'
+      +(vehicle().fuel2?'<div class="card mut">Przy dwóch paliwach l/100 km jest tylko orientacyjne, bo licznik nie wie, na czym jechałeś. Patrz na koszt paliwa na 100 km.</div>':'')
+      +`<div class="card"><div class="mut">Wydatki miesięczne (zł)</div>${bars(Object.entries(months).sort().slice(-12).map(([m,v])=>[lab(m),v]),'zł')}</div>`
+      +[1,2].filter(t=>T.f.some(x=>x.tank===t&&x.cons)).map(t=>`<div class="card"><div class="mut">Spalanie ${esc(fuelName(t))} (l/100 km)</div>${bars(T.f.filter(x=>x.tank===t&&x.cons).slice(-8).map(x=>[x.date.slice(8,10)+'.'+x.date.slice(5,7),x.cons]),'l')}</div>`).join('');
+  }else if(tab==='reminders'){
+    h=`<button class="main" data-new="reminders">+ Termin (OC, przegląd, olej…)</button>`+mine('reminders').map(r=>({r,...due(r)})).sort((a,b)=>a.days-b.days)
+      .map(x=>item('reminders',x.r.id,esc(x.r.title),[x.r.due_date,x.r.due_odo?nf(x.r.due_odo,0)+' km':''].filter(Boolean).map(esc).join(' · '),`<span class="${x.soon?'bad':''}">${x.txt}</span>`,'')).join('');
+  }else{
+    h=`<button class="main" id="imp">Importuj CSV z Fuelio do tego auta</button>
+    <div class="card"><a href="/api/export/${car}" style="color:var(--acc)">Pobierz kopię tego auta (CSV)</a><div class="mut">Tankowania i koszty. Terminy nie są eksportowane.</div></div>
+    <div class="btns"><button data-kind="vehicles" data-id="${car}">Edytuj auto</button></div>`;
+  }
+  V.innerHTML=h;
+}
+
+const FIELDS={
+  vehicles:[['name','Nazwa'],['plate','Rejestracja'],['fuel1','Paliwo (np. Pb95, ON)'],['fuel2','Drugie paliwo (np. LPG), opcjonalnie']],
+  fills:[['date','Data i godzina'],['odo','Przebieg (km)','n'],['tank','Paliwo','tank'],['liters','Litry','n'],['price','Cena za litr','n'],['total','Kwota (zł)','n'],['full','Do pełna','c'],['missed','Pominąłem poprzednie tankowanie','c'],['station','Stacja'],['notes','Notatka']],
+  costs:[['date','Data'],['title','Nazwa'],['category','Kategoria','cat'],['amount','Kwota (zł)','n'],['odo','Przebieg (km)','n'],['notes','Notatka']],
+  reminders:[['title','Co'],['due_date','Termin','d'],['due_odo','Lub przy przebiegu (km)','n']]
+};
+function form(kind,row){
+  const v=row||(kind==='fills'?{date:now(),full:1,tank:1}:kind==='costs'?{date:now().slice(0,10),category:'Serwis'}:kind==='vehicles'?{fuel1:'Pb95'}:{});
+  if(kind==='fills'&&v.liters)v.price=+(v.total/v.liters).toFixed(3);
+  const lastPrice=t=>{const x=analyze(mine('fills')).filter(x=>x.tank===t).at(-1);return x&&x.total?+(x.total/x.liters).toFixed(3):''};
+  if(kind==='fills'&&!row)v.price=lastPrice(1);
+  const d=$('#dlg');
+  d.innerHTML='<form>'+(kind==='reminders'?'<div class="btns" style="margin:0 0 10px">'+['OC','Przegląd','Wymiana oleju'].map(x=>`<button type="button" data-preset="${x}">${x}</button>`).join('')+'</div>':'')+FIELDS[kind].map(([n,l,t])=>{
+    const val=esc(v[n]||'');
+    if(t==='c')return`<label class="check"><input type="checkbox" name="${n}" ${v[n]?'checked':''}>${l}</label>`;
+    if(t==='tank')return vehicle().fuel2?`<label>${l}<select name="tank"><option value="1">${esc(fuelName(1))}</option><option value="2" ${v.tank===2?'selected':''}>${esc(fuelName(2))}</option></select></label>`:'';
+    if(t==='cat')return`<label>${l}<select name="${n}">${[...new Set(['Serwis','Naprawa','Ubezpieczenie','Przegląd','Myjnia','Parking','Opłaty','Inne',v.category].filter(Boolean))].map(c=>`<option ${c===v.category?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`;
+    return`<label>${l}<input ${t==='d'?'type="date"':''} name="${n}" value="${val}" ${t==='n'?'inputmode="decimal"':''} ${kind==='fills'&&n==='odo'?'required':''}></label>`}).join('')
+    +(kind==='reminders'?'<button type="button" id="year">Data +1 rok</button>':'')+`<div class="bad" id="err"></div><div class="btns">${row?'<button type="button" id="del">Usuń</button>':''}<button type="button" id="cancel">Anuluj</button><button class="main" style="margin:0">Zapisz</button></div></form>`;
+  const f=d.querySelector('form'),num=x=>parseFloat(String(x).replace(',','.'))||0;
+  if(kind==='reminders'){
+    f.querySelectorAll('[data-preset]').forEach(x=>x.onclick=()=>{f.elements.title.value=x.dataset.preset});
+    $('#year').onclick=()=>{
+      const x=new Date((f.due_date.value||now().slice(0,10))+'T00:00Z');
+      x.setUTCFullYear(x.getUTCFullYear()+1);f.due_date.value=x.toISOString().slice(0,10);
+    };
+  }
+  if(kind==='fills'){
+    // dwa z trzech pól (litry, cena, kwota) wystarczą; liczymy to, czego nie wpisano ostatnio
+    const typed=row?['liters','total']:[];
+    f.addEventListener('input',e=>{
+      const n=e.target.name;
+      if(n==='tank'&&!typed.includes('price'))f.price.value=lastPrice(+f.tank.value);
+      else if(['liters','price','total'].includes(n)){const i=typed.indexOf(n);if(i>=0)typed.splice(i,1);typed.push(n)}
+      else return;
+      const two=typed.slice(-2),L=num(f.liters.value),P=num(f.price.value),T=num(f.total.value);
+      const calc=two.length===2?['liters','price','total'].find(x=>!two.includes(x)):two[0]==='total'?'liters':two[0]==='price'&&!L?'liters':'total';
+      if(calc==='liters'&&T&&P)f.liters.value=(T/P).toFixed(2);
+      else if(calc==='total'&&L&&P)f.total.value=(L*P).toFixed(2);
+      else if(calc==='price'&&L&&T)f.price.value=(T/L).toFixed(3);
+    });
+  }
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    const b={...v,vehicle_id:car};
+    for(const [n,,t] of FIELDS[kind])if(f[n])b[n]=t==='c'?+f[n].checked:f[n].value;
+    try{const r=await api(row?'PUT':'POST',`/api/${kind}${row?'/'+row.id:''}`,b);if(kind==='vehicles'){car=r.id;localStorage.setItem('car',car)}d.close();await load()}
+    catch(x){$('#err').textContent=x.message}
+  };
+  $('#cancel').onclick=()=>d.close();
+  if(row)$('#del').onclick=async()=>{
+    if(!confirm(kind==='vehicles'?'Usunąć auto razem z całą historią?':'Usunąć ten wpis?'))return;
+    try{await api('DELETE',`/api/${kind}/${row.id}`);d.close();await load()}catch(x){$('#err').textContent=x.message}
+  };
+  d.showModal();
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-new],[data-kind],#addCar,#imp');if(!t)return;
+  if(t.dataset.tab){tab=t.dataset.tab;render()}
+  else if(t.dataset.new)form(t.dataset.new);
+  else if(t.dataset.kind)form(t.dataset.kind,{...S[t.dataset.kind].find(x=>x.id===+t.dataset.id)});
+  else if(t.id==='addCar')form('vehicles');
+  else $('#file').click();
+});
+$('#car').onchange=e=>{car=+e.target.value;localStorage.setItem('car',car);render()};
+$('#file').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{const r=await api('POST','/api/import',{csv:await file.text(),vehicle_id:car});car=r.vehicle_id;await load();alert(`Dodano: ${r.added}, pominięto: ${r.skipped}`)}
+  catch(x){alert(x.message)}
+  e.target.value='';
+};
+load().catch(x=>$('#view').textContent=x.message);
+</script></body></html>
