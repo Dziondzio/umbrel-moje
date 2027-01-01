@@ -221,7 +221,8 @@ class Handler(BaseHTTPRequestHandler):
                                  [("Content-Disposition", f'attachment; filename="tankuj-{m[1]}.csv"')])
             files = {"/": ("index.html", "text/html; charset=utf-8"),
                      "/manifest.json": ("manifest.json", "application/manifest+json"),
-                     "/icon.svg": ("icon.svg", "image/svg+xml")}
+                     "/icon.svg": ("icon.svg", "image/svg+xml"),
+                     "/icon.png": ("icon.png", "image/png")}
             if path in files:
                 name, ctype = files[path]
                 with open(os.path.join(STATIC, name), "rb") as f:

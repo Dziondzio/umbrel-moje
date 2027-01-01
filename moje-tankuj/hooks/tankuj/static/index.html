@@ -1,29 +1,59 @@
 <!doctype html>
 <html lang="pl"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tankuj"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="/icon.png">
 <title>Tankuj</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
 <style>
-:root{--bg:#f4f5f7;--card:#fff;--fg:#15181d;--mut:#68707c;--line:#e2e5ea;--acc:#b86e00;--on:#fff;--bad:#c0362c}
-@media(prefers-color-scheme:dark){:root{--bg:#111418;--card:#1a1f26;--fg:#e9ecf1;--mut:#929ba8;--line:#2a313b;--acc:#f5a524;--on:#111418;--bad:#ff7b72}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
-main{max-width:720px;margin:auto;padding:12px 14px 40px}
-header{display:flex;gap:8px;align-items:center;margin-bottom:10px}header select{flex:1;min-width:0}
-nav{display:flex;gap:4px;overflow-x:auto;margin-bottom:12px}
-nav button{flex:1;font-size:14px;background:none;color:var(--mut);border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 4px}
-nav button.on{color:var(--fg);border-color:var(--acc)}
-button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-button{cursor:pointer}button.main{background:var(--acc);border-color:var(--acc);color:var(--on);font-weight:600;width:100%;margin-bottom:12px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.grid .card{margin:0}
-.big{font-size:24px;font-weight:700}.mut{color:var(--mut);font-size:13px}
-.row{display:flex;justify-content:space-between;gap:10px;cursor:pointer}.row>div:last-child{text-align:right;white-space:nowrap}
-.bad{color:var(--bad)}svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px}
-dialog{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:16px;width:min(440px,94vw);padding:16px}
-label{display:block;font-size:13px;color:var(--mut);margin-bottom:8px}label input,label select{width:100%;display:block;margin-top:3px}
-label.check{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--fg)}label.check input{width:20px;height:20px;margin:0}
-.btns{display:flex;gap:8px;margin-top:12px}.btns button{flex:1}
+:root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--fg:#000;--mut:#6c6c70;--line:#c6c6c8;--acc:#007aff;--bad:#ff3b30;--bar:rgba(249,249,249,.86);--fill:#e4e4e9;--on:#34c759}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#fff;--mut:#98989f;--line:#38383a;--acc:#0a84ff;--bad:#ff453a;--bar:rgba(22,22,22,.86);--fill:#2c2c2e;--on:#30d158}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:640px;margin:auto;padding:calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 96px)}
+button,input,select{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0}
+button{cursor:pointer;color:var(--acc);touch-action:manipulation}button:active,.row:active{opacity:.5}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
+#car{color:var(--acc);max-width:70%;text-overflow:ellipsis;-webkit-appearance:none;appearance:none}
+#car:empty{visibility:hidden}
+h1{font-size:34px;letter-spacing:-.02em;margin:4px 0 14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bar);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:.5px solid var(--line);padding:6px 4px calc(env(safe-area-inset-bottom) + 4px);z-index:2}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500;color:var(--mut)}
+nav button.on{color:var(--acc)}nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+button.main{width:100%;background:var(--acc);color:#fff;font-weight:600;border-radius:14px;padding:14px;margin-bottom:20px}
+.card{background:var(--card);border-radius:12px;padding:14px 16px;margin-bottom:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;border-radius:0;margin:0;padding:11px 16px;position:relative}
+.row>div:last-child{text-align:right;white-space:nowrap;margin-left:auto}.row b{font-weight:400}
+.row::after{content:"›";color:var(--mut);opacity:.6;font-size:22px}
+.row:first-of-type,:not(.row)+.row{border-radius:12px 12px 0 0}
+.row:not(:has(+.row)){border-radius:0 0 12px 12px;margin-bottom:20px}
+:not(.row)+.row:not(:has(+.row)){border-radius:12px}
+.row:has(+.row){box-shadow:inset 0 -.5px 0 var(--line)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}.grid .card{margin:0}
+.big{font-size:24px;font-weight:700;letter-spacing:-.02em;margin-top:4px}.mut{color:var(--mut);font-size:13px}
+.bad{color:var(--bad)}a{color:var(--acc);text-decoration:none}
+svg{display:block}.card svg{width:100%;height:auto;margin-top:8px}svg text{fill:var(--mut);font-size:11px}
+.btns{display:flex;gap:8px}.btns button{flex:1;background:var(--card);border-radius:12px;padding:12px 6px;font-size:15px}
+dialog{position:fixed;inset:auto 0 0;width:100%;max-width:640px;max-height:92dvh;margin:0 auto;padding:0 16px calc(env(safe-area-inset-bottom) + 20px);border:0;border-radius:14px 14px 0 0;background:var(--bg);color:var(--fg)}
+dialog[open]{animation:up .25s ease-out}@keyframes up{from{transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.bar{position:sticky;top:0;z-index:1;background:var(--bg);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:16px 0 12px}
+.bar button:last-child{justify-self:end;font-weight:600}.bar button:first-child{justify-self:start}
+.group{background:var(--card);border-radius:12px;margin-bottom:16px;overflow:hidden}
+label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:6px 16px;white-space:nowrap}
+label+label{border-top:.5px solid var(--line)}
+label input,label select{flex:1;min-width:0;text-align:right;text-align-last:right;color:var(--mut);-webkit-appearance:none;appearance:none;outline:0;min-height:30px}
+label input:focus{color:var(--fg)}
+label.check{white-space:normal}
+label.check input{flex:none;width:51px;height:31px;border-radius:31px;background:var(--fill);position:relative;transition:background .2s}
+label.check input::before{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.25);transition:transform .2s}
+label.check input:checked{background:var(--on)}label.check input:checked::before{transform:translateX(20px)}
+.wide{display:block;width:100%;background:var(--card);border-radius:12px;padding:13px;margin-bottom:12px}
 </style></head><body><main>
-<header><select id="car" aria-label="Auto"></select><button id="addCar">+ Auto</button></header>
+<header><select id="car" aria-label="Auto"></select><button id="addCar">Dodaj auto</button></header>
+<h1 id="title"></h1>
 <nav id="nav"></nav><div id="view"></div>
 <input type="file" id="file" accept=".csv,text/csv" hidden>
 </main><dialog id="dlg"></dialog>
@@ -105,11 +135,18 @@ const due=r=>{
   return{txt,soon:(days!=null&&days<=30)||(km!=null&&km<=1000),days:days??9e9};
 };
 
-const TABS={fills:'Tankowania',costs:'Koszty',stats:'Statystyki',reminders:'Terminy',data:'Dane'};
+const ICONS={
+  fills:'<path d="M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M3 21h13M5 10h9M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
+  costs:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
+  stats:'<path d="M5 20v-7M12 20V4M19 20v-11"/>',
+  reminders:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+  data:'<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.8"/>'};
+const TABS={fills:'Tankowania',costs:'Koszty',stats:'Statystyki',reminders:'Terminy',data:'Więcej'};
 function render(){
   $('#car').innerHTML=S.vehicles.map(v=>`<option value="${v.id}" ${v.id===car?'selected':''}>${esc(v.name)}${v.plate?' · '+esc(v.plate):''}</option>`).join('');
-  $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
+  $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" class="${k===tab?'on':''}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${v}</button>`).join('');
   const V=$('#view');
+  $('#title').textContent=car?TABS[tab]:'Tankuj';
   if(!car){V.innerHTML=`<div class="card">Dodaj pierwsze auto albo zaimportuj plik CSV z Fuelio.</div><button class="main" id="imp">Importuj z Fuelio</button>`;return}
   const T=totals();
   const alerts=mine('reminders').map(r=>({r,...due(r)})).filter(x=>x.soon)
@@ -158,13 +195,20 @@ function form(kind,row){
   const lastPrice=t=>{const x=analyze(mine('fills')).filter(x=>x.tank===t).at(-1);return x&&x.total?+(x.total/x.liters).toFixed(3):''};
   if(kind==='fills'&&!row)v.price=lastPrice(1);
   const d=$('#dlg');
-  d.innerHTML='<form>'+(kind==='reminders'?'<div class="btns" style="margin:0 0 10px">'+['OC','Przegląd','Wymiana oleju'].map(x=>`<button type="button" data-preset="${x}">${x}</button>`).join('')+'</div>':'')+FIELDS[kind].map(([n,l,t])=>{
+  const titles={vehicles:'Auto',fills:'Tankowanie',costs:'Koszt',reminders:'Termin'};
+  const fields=FIELDS[kind].map(([n,l,t])=>{
     const val=esc(v[n]||'');
-    if(t==='c')return`<label class="check"><input type="checkbox" name="${n}" ${v[n]?'checked':''}>${l}</label>`;
+    if(t==='c')return`<label class="check">${l}<input type="checkbox" name="${n}" ${v[n]?'checked':''}></label>`;
     if(t==='tank')return vehicle().fuel2?`<label>${l}<select name="tank"><option value="1">${esc(fuelName(1))}</option><option value="2" ${v.tank===2?'selected':''}>${esc(fuelName(2))}</option></select></label>`:'';
     if(t==='cat')return`<label>${l}<select name="${n}">${[...new Set(['Serwis','Naprawa','Ubezpieczenie','Przegląd','Myjnia','Parking','Opłaty','Inne',v.category].filter(Boolean))].map(c=>`<option ${c===v.category?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`;
-    return`<label>${l}<input ${t==='d'?'type="date"':''} name="${n}" value="${val}" ${t==='n'?'inputmode="decimal"':''} ${kind==='fills'&&n==='odo'?'required':''}></label>`}).join('')
-    +(kind==='reminders'?'<button type="button" id="year">Data +1 rok</button>':'')+`<div class="bad" id="err"></div><div class="btns">${row?'<button type="button" id="del">Usuń</button>':''}<button type="button" id="cancel">Anuluj</button><button class="main" style="margin:0">Zapisz</button></div></form>`;
+    const short={fuel1:'Paliwo',fuel2:'Drugie paliwo',due_odo:'Przy przebiegu'}[n]||l;
+    const hint={fuel1:'np. Pb95',fuel2:'np. LPG',station:'opcjonalnie',notes:'opcjonalnie',due_odo:'km'}[n]||'';
+    return`<label>${short}<input ${t==='d'?'type="date"':''} name="${n}" value="${val}" placeholder="${hint}" ${t==='n'?'inputmode="decimal"':''} ${kind==='fills'&&n==='odo'?'required':''}></label>`}).join('');
+  d.innerHTML=`<form><div class="bar"><button type="button" id="cancel">Anuluj</button><b>${titles[kind]}</b><button>Zapisz</button></div>`
+    +(kind==='reminders'?'<div class="btns" style="margin-bottom:16px">'+['OC','Przegląd','Wymiana oleju'].map(x=>`<button type="button" data-preset="${x}">${x}</button>`).join('')+'</div>':'')
+    +`<div class="group">${fields}</div><p class="bad" id="err"></p>`
+    +(kind==='reminders'?'<button type="button" class="wide" id="year">Przesuń datę o rok</button>':'')
+    +(row?'<button type="button" class="wide bad" id="del">Usuń</button>':'')+'</form>';
   const f=d.querySelector('form'),num=x=>parseFloat(String(x).replace(',','.'))||0;
   if(kind==='reminders'){
     f.querySelectorAll('[data-preset]').forEach(x=>x.onclick=()=>{f.elements.title.value=x.dataset.preset});
