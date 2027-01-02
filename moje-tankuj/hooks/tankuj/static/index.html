@@ -129,12 +129,26 @@ main{padding-left:max(16px,env(safe-area-inset-left),env(safe-area-inset-right))
 .link{display:block;text-align:center;margin-bottom:22px}a.cta{color:#fff}
 .thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.thumbs span{position:relative}.thumbs img{display:block;width:84px;height:84px;object-fit:cover;border-radius:12px}.thumbs button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;background:#000;color:#fff;font-size:12px}
 label.wide.center{display:block;text-align:center;color:var(--acc);cursor:pointer}label.row{justify-content:flex-start;min-height:0;white-space:normal;border-top:0}
-</style></head><body><main>
-<header><select id="car" aria-label="Auto"></select><button data-tab="data">Opcje</button></header>
-<h1 id="title"></h1>
-<nav id="nav"></nav><div id="view"></div>
+/* układ: nagłówek, przewijana treść, pasek. Treść nie może wejść pod pasek. */
+#app{position:fixed;inset:0;display:flex;flex-direction:column}#app[hidden]{display:none}
+header{flex:none;width:100%;max-width:1000px;margin:0 auto;justify-content:flex-start;padding:calc(env(safe-area-inset-top) + 8px) max(16px,env(safe-area-inset-left),env(safe-area-inset-right)) 6px}
+.sp{flex:1}#car{min-width:0;flex:0 1 auto}header button{flex:none;white-space:nowrap}
+.add{background:var(--acc);color:#fff;font-weight:700;font-size:15px;border-radius:20px;padding:7px 14px}.add[hidden]{display:none}
+main{flex:1;min-height:0;width:100%;overflow-y:auto;overscroll-behavior:contain;padding-top:0;padding-bottom:16px}
+nav{position:static;flex:none;background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+#lock{position:fixed;inset:0;overflow-y:auto;display:flex;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);background:var(--bg)}#lock[hidden]{display:none}
+.box{margin:auto;width:100%;max-width:320px;text-align:center}.box h2{margin:0 0 20px}
+.who{display:flex;flex-wrap:wrap;justify-content:center;gap:18px}.who button{color:var(--fg);width:90px}
+.av{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 6px;border-radius:50%;color:#fff;font-size:30px;font-weight:700;background:linear-gradient(160deg,#7d7aff,#0062e0)}
+.dots{height:20px;font-size:28px;letter-spacing:10px;line-height:20px;margin-bottom:8px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 22px;justify-items:center;margin-top:8px}.pad button{width:68px;height:68px;border-radius:50%;background:var(--card);color:var(--fg);font-size:28px}.pad button.t{background:none;font-size:15px;color:var(--acc)}
+@media(max-height:660px){.box h2{margin-bottom:8px}.box .av{width:48px;height:48px;font-size:20px}.pad{gap:6px 22px}.pad button{width:54px;height:54px;font-size:24px}}
+@media(max-height:449px){#lock .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:560px;align-items:center}.pad button{width:46px;height:46px;font-size:20px}}
+</style></head><body><div id="app">
+<header><select id="car" aria-label="Auto"></select><span class="sp"></span><button class="add" id="add" hidden></button><button data-tab="data">Opcje</button></header>
+<main><h1 id="title"></h1><div id="view"></div>
 <input type="file" id="file" accept=".csv,text/csv" hidden>
-</main><dialog id="dlg"></dialog>
+</main><nav id="nav"></nav></div><div id="lock" hidden></div><dialog id="dlg"></dialog>
 <script src="/leaflet.js"></script>
 <script src="/trip.js"></script>
 <script src="/more.js"></script>
@@ -149,9 +163,10 @@ let S,tab='fills',car=+(localStorage.getItem('car')||0);
 async function api(method,url,body){
   const r=await fetch(url,{method,headers:{'X-Tankuj':'1','Content-Type':'application/json'},body:body&&JSON.stringify(body)});
   const j=await r.json().catch(()=>({error:'Błąd serwera ('+r.status+')'}));
+  if(r.status===401){lockScreen(j.profiles);throw new Error('Zaloguj się')}
   if(!r.ok)throw new Error(j.error);return j;
 }
-async function load(){S=await api('GET','/api/state');if(!S.vehicles.some(v=>v.id===car))car=S.vehicles[0]?.id||0;render()}
+async function load(){S=await api('GET','/api/state');$('#lock').hidden=true;$('#app').hidden=false;if(!S.vehicles.some(v=>v.id===car))car=S.vehicles[0]?.id||0;render()}
 const mine=t=>S[t].filter(x=>x.vehicle_id===car);
 const vehicle=()=>S.vehicles.find(v=>v.id===car);
 const fuelName=t=>(t===2?vehicle().fuel2:vehicle().fuel1)||'Paliwo';
@@ -238,7 +253,7 @@ const byMonth=(items,amount,draw)=>{
     `<section><div class="sec"><span>${monthName(k)}</span><span>${zl(sum(v,amount))}</span></div><div class="list">${v.map(draw).join('')}</div></section>`).join('');
 };
 const empty=(icon,title,text)=>`<div class="empty">${badge(icon,'blue')}<b>${title}</b><p>${text}</p></div>`;
-const fab=(kind,label)=>`<button class="fab" data-new="${kind}"><span>+</span>${label}</button>`;
+const fab=(kind,label)=>{const a=$('#add');a.hidden=false;a.dataset.new=kind;a.textContent='+ '+label;return''};
 
 function line(values){
   if(values.length<2)return'';
@@ -277,6 +292,8 @@ function render(){
   $('#car').innerHTML=S.vehicles.map(v=>`<option value="${v.id}" ${v.id===car?'selected':''}>${esc(v.name)}${v.plate?' · '+esc(v.plate):''}</option>`).join('');
   $('#nav').innerHTML=Object.entries(TABS).filter(([k])=>k!=='data').map(([k,v])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${svg(ICONS[k])}${v}</button>`).join('');
   const V=$('#view');
+  $('#add').hidden=true;delete $('#add').dataset.new;
+  if(shown!==tab)document.querySelector('main').scrollTop=0;
   $('#title').textContent=car?TABS[tab]:'Tankuj';
   V.className=shown===tab?'':'enter';shown=tab;
   if(!car){V.innerHTML=empty(GLYPH.car,'Witaj w Tankuj','Dodaj auto albo przenieś historię z Fuelio.')+`<button class="cta" id="addCar" style="margin-bottom:12px">Dodaj auto</button><button class="wide" id="imp">Importuj z Fuelio</button>`;return}
@@ -330,7 +347,7 @@ function render(){
     <div class="row" role="button" tabindex="0" id="addCar">${badge(GLYPH.car,'indigo')}<div class="txt"><b>Dodaj kolejne auto</b></div></div></div>
     </div><div><div class="sec"><span>Dane</span></div><div class="list">
     <div class="row" role="button" tabindex="0" id="imp">${badge(GLYPH.down,'green')}<div class="txt"><b>Importuj z Fuelio</b><small>plik CSV, do tego auta</small></div></div>
-    <a class="row" href="/api/export/${car}">${badge(GLYPH.up,'orange')}<div class="txt"><b>Pobierz kopię</b><small>tankowania i koszty w CSV</small></div></a></div>${extraOptions()}</div></div>`;
+    <a class="row" href="/api/export/${car}">${badge(GLYPH.up,'orange')}<div class="txt"><b>Pobierz kopię</b><small>tankowania i koszty w CSV</small></div></a></div>${profileOptions()}${!S.me||S.me.admin?extraOptions():''}</div></div>`;
   }
   V.innerHTML=h;
 }

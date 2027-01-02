@@ -84,6 +84,7 @@ def full_backup():
         snapshot(db)
         with closing(sqlite3.connect(db)) as c:
             c.execute("DELETE FROM settings")
+            c.execute("DELETE FROM sessions")
             c.commit()
             c.execute("VACUUM")
         with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
@@ -128,6 +129,7 @@ def restore(stream, length):
             raise ValueError("To nie jest kopia Tankuj")
         core.init()
         init()
+        core.auth.init()
         for k, v in keep.items():
             setting(k, v)
 

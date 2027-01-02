@@ -110,3 +110,62 @@ document.addEventListener('click',async e=>{
     }
   }catch(x){alert(x.message)}
 });
+
+/* ---------- profile ---------- */
+const initial=n=>esc(n.trim().charAt(0).toUpperCase());
+function lockScreen(profiles=[],chosen){
+  const L=$('#lock');$('#app').hidden=true;L.hidden=false;if($('#dlg').open)$('#dlg').close();
+  if(profiles.length===1)chosen=profiles[0];
+  if(!chosen){
+    L.innerHTML=`<div class="box"><h2>Kto jedzie?</h2><div class="who">${profiles.map(p=>`<button data-p="${p.id}"><span class="av">${initial(p.name)}</span>${esc(p.name)}</button>`).join('')}</div></div>`;
+    L.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>lockScreen(profiles,profiles.find(p=>p.id===+x.dataset.p)));return;
+  }
+  let pin='',busy=false;
+  L.innerHTML=`<div class="box two"><div><span class="av">${initial(chosen.name)}</span><h2>${esc(chosen.name)}</h2><div class="dots"></div><p class="bad" id="pinErr">&nbsp;</p></div>
+    <div class="pad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}">${n}</button>`).join('')}<button class="t" data-back>${profiles.length>1?'Wstecz':''}</button><button data-n="0">0</button><button class="t" data-del>Usuń</button>
+    <span></span><button class="t" data-ok>OK</button></div></div>`;
+  const dots=()=>{L.querySelector('.dots').textContent='•'.repeat(pin.length)};
+  L.querySelector('.pad').onclick=async e=>{
+    const t=e.target.closest('button');if(!t||busy)return;
+    if(t.dataset.n!=null&&pin.length<8)pin+=t.dataset.n;
+    else if(t.hasAttribute('data-del'))pin=pin.slice(0,-1);
+    else if(t.hasAttribute('data-back')){if(profiles.length>1)lockScreen(profiles);return}
+    else if(t.hasAttribute('data-ok')){
+      busy=true;
+      try{await api('POST','/api/login',{id:chosen.id,pin});location.reload()}
+      catch(x){pin='';$('#pinErr').textContent=x.message;busy=false}
+    }
+    dots();
+  };
+}
+function profileOptions(){
+  const row=(attr,name,text)=>`<div class="row" role="button" tabindex="0" ${attr}><span class="badge indigo">${initial(name)}</span><div class="txt"><b>${esc(name)}</b><small>${text}</small></div></div>`;
+  let h='<div class="sec"><span>Profile</span></div><div class="list">';
+  if(!S.me)return h+row('data-profile="0"','+','Każdy ze swoim PIN-em i autami').replace('<b>+</b>','<b>Włącz profile z PIN-em</b>')+'</div>';
+  const cars=id=>S.admin.cars.filter(v=>S.admin.links.some(l=>l.profile_id===id&&l.vehicle_id===v.id)).map(v=>v.name).join(', ')||'brak aut';
+  if(S.me.admin)h+=S.profiles.map(p=>row(`data-profile="${p.id}"`,p.name,esc(cars(p.id))+(p.admin?' · główny':''))).join('')+row('data-profile="0"','+','').replace('<b>+</b>','<b>Dodaj profil</b>');
+  else h+=row(`data-profile="${S.me.id}"`,S.me.name,'zmień imię lub PIN');
+  return h+`</div><button class="wide" id="logout">Zablokuj / zmień profil</button>`;
+}
+function profileSheet(id){
+  const p=S.profiles.find(x=>x.id===id),d=$('#dlg'),first=!S.me,mayCars=S.me?.admin;
+  d.innerHTML=`<form><div class="bar"><button type="button" id="cancel">Anuluj</button><b>${p?'Profil':'Nowy profil'}</b><button>Zapisz</button></div>
+    <div class="group"><label>Imię<input name="pname" value="${esc(p?.name)}" required></label><label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${p?'bez zmian':'4–8 cyfr'}"></label><label>Powtórz PIN<input name="pin2" type="password" inputmode="numeric" autocomplete="new-password"></label></div>
+    ${mayCars&&S.admin.cars.length?`<div class="sec"><span>Auta tego profilu</span></div><div class="group">${S.admin.cars.map(v=>`<label class="check">${esc(v.name)} ${esc(v.plate)}<input type="checkbox" data-car="${v.id}" ${S.admin.links.some(l=>l.profile_id===id&&l.vehicle_id===v.id)?'checked':''}></label>`).join('')}</div>`:''}
+    ${first?'<p class="hint">To będzie główny profil: zarządza profilami, autami, powiadomieniami i kopiami. Dostaje wszystkie obecne auta. Zapamiętaj PIN.</p>':''}
+    <p class="bad" id="err"></p>${p&&mayCars&&(p.id!==S.me.id||S.profiles.length===1)?`<button type="button" class="wide bad" id="delP">${p.id===S.me.id?'Wyłącz profile':'Usuń profil'}</button>`:''}</form>`;
+  const f=d.querySelector('form');
+  f.onsubmit=async e=>{e.preventDefault();
+    if(f.pin.value!==f.pin2.value)return $('#err').textContent='PIN-y się różnią';
+    const body={id:p?.id||0,name:f.pname.value,pin:f.pin.value};
+    if(mayCars)body.cars=[...f.querySelectorAll('[data-car]:checked')].map(x=>+x.dataset.car);
+    try{await api('POST','/api/profile',body);d.close();await load()}catch(x){$('#err').textContent=x.message}};
+  $('#cancel').onclick=()=>d.close();
+  if($('#delP'))$('#delP').onclick=async()=>{if(!confirm(p.id===S.me.id?'Wyłączyć profile? Każdy zobaczy wszystko.':'Usunąć profil? Auta zostaną.'))return;
+    try{await api('DELETE','/api/profile/'+p.id);location.reload()}catch(x){$('#err').textContent=x.message}};
+  d.showModal();
+}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-profile],#logout');if(!t)return;
+  if(t.id==='logout'){await api('POST','/api/logout');location.reload()}else profileSheet(+t.dataset.profile);
+});

@@ -5,7 +5,7 @@ from datetime import datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
-import extras
+import auth, extras
 
 DATA = os.environ.get("DATA_DIR", "./data")
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -220,23 +220,39 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def session(self, token):
+        age = 30 * 86400 if token else 0
+        self.send(200, {"ok": True}, extra=[("Set-Cookie", f"tankuj={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={age}")])
+
     def do_GET(self):
         path = urlparse(self.path).path
         try:
+            me = None
+            if path.startswith(("/api/", "/photo/", "/report/")):
+                me = auth.who(self.headers.get("Cookie"))
             if path == "/api/state":
-                return self.send(200, {**state(), "photos": extras.photos(), "settings": extras.public_settings()})
+                data = auth.visible(me, {**state(), "photos": extras.photos(), "settings": extras.public_settings()})
+                data.update(me=me, profiles=auth.listing())
+                if me and me["admin"]:
+                    data["admin"] = auth.overview()
+                return self.send(200, data)
             m = re.fullmatch(r"/photo/(\d+)", path)
             if m:
+                if me and not any(x["id"] == int(m[1]) for x in auth.visible(me, {**state(), "photos": extras.photos()})["photos"]):
+                    raise auth.Denied("Brak dostępu")
                 return self.send(200, extras.photo_bytes(int(m[1])), "image/jpeg")
             m = re.fullmatch(r"/report/(\d+)", path)
             if m:
+                auth.car_allowed(me, int(m[1]))
                 return self.send(200, extras.report(int(m[1]), "ceny=0" not in self.path), "text/html; charset=utf-8")
             if path == "/api/backup":
+                auth.admin(me)
                 with extras.full_backup() as f:
                     return self.send(200, f.read(), "application/zip",
                                      [("Content-Disposition", 'attachment; filename="tankuj-kopia.zip"')])
             m = re.fullmatch(r"/api/export/(\d+)", path)
             if m:
+                auth.car_allowed(me, int(m[1]))
                 return self.send(200, export_fuelio(int(m[1])), "text/csv; charset=utf-8",
                                  [("Content-Disposition", f'attachment; filename="tankuj-{m[1]}.csv"')])
             files = {"/": ("index.html", "text/html; charset=utf-8"),
@@ -252,6 +268,8 @@ class Handler(BaseHTTPRequestHandler):
                 with open(os.path.join(STATIC, name), "rb") as f:
                     return self.send(200, f.read(), ctype)
             self.send(404, {"error": "Nie znaleziono"})
+        except auth.Denied as e:
+            self.send(401, {"error": str(e) or "Zaloguj się", "profiles": auth.listing()})
         except ValueError as e:
             self.send(404, {"error": str(e)})
 
@@ -262,28 +280,61 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(403, {"error": "Brak nagłówka"})
             n = int(self.headers.get("Content-Length") or 0)
             path = urlparse(self.path).path
+            cookie = self.headers.get("Cookie")
+            public = path == "/api/login" and self.command == "POST"
+            me = None if public else auth.who(cookie)
             if path == "/api/restore" and self.command == "POST":
+                auth.admin(me)
                 extras.restore(self.rfile, n)
                 return self.send(200, {"ok": True})
             if n > 5_000_000:
                 return self.send(413, {"error": "Plik za duży"})
             raw = self.rfile.read(n).decode("utf-8-sig")
             body = json.loads(raw) if raw else {}
+            if public:
+                return self.session(auth.login(body))
+            if path == "/api/logout" and self.command == "POST":
+                auth.logout(cookie)
+                return self.session("")
+            if path == "/api/profile" and self.command == "POST":
+                token = auth.save(me, {**body, "_token": auth.token_of(cookie)})
+                return self.session(token) if token else self.send(200, {"ok": True})
+            m = re.fullmatch(r"/api/profile/(\d+)", path)
+            if m and self.command == "DELETE":
+                auth.delete(me, int(m[1]))
+                return self.send(200, {"ok": True})
             if path == "/api/photo" and self.command == "POST":
+                if body.get("kind") in ("fills", "costs"):
+                    auth.row_allowed(me, body["kind"], int(body.get("ref_id") or 0))
                 return self.send(200, {"id": extras.add_photo(body)})
             m = re.fullmatch(r"/api/photo/(\d+)", path)
             if m and self.command == "DELETE":
+                if me and not any(x["id"] == int(m[1]) for x in auth.visible(me, {**state(), "photos": extras.photos()})["photos"]):
+                    raise auth.Denied("Brak dostępu")
                 extras.cleanup(int(m[1]))
                 return self.send(200, {"id": int(m[1])})
             m = re.fullmatch(r"/api/do/(\w+)", path)
             if m and self.command == "POST":
+                auth.admin(me)
                 return self.send(200, extras.action(m[1], body))
             if path == "/api/import" and self.command == "POST":
-                return self.send(200, import_fuelio(body["csv"], int(body.get("vehicle_id") or 0)))
+                vid = int(body.get("vehicle_id") or 0)
+                if vid:
+                    auth.car_allowed(me, vid)
+                result = import_fuelio(body["csv"], vid)
+                if not vid:
+                    auth.assign(me, result["vehicle_id"])
+                return self.send(200, result)
             m = re.fullmatch(r"/api/(\w+)(?:/(\d+))?", path)
             if not m or m[1] not in TABLES:
                 return self.send(404, {"error": "Nie znaleziono"})
             table, rid = m[1], m[2]
+            if rid:
+                auth.row_allowed(me, table, int(rid))
+            if self.command in ("POST", "PUT") and table not in ("vehicles", "rides", "routes"):
+                auth.car_allowed(me, int(num(body.get("vehicle_id"))))
+            if self.command == "POST" and table in ("rides", "routes"):
+                auth.car_allowed(me, int(num(body.get("vehicle_id"))))
             with closing(db()) as c, c:
                 if self.command == "DELETE" and rid:
                     c.execute(f"DELETE FROM {table} WHERE id=?", [rid])
@@ -292,12 +343,22 @@ class Handler(BaseHTTPRequestHandler):
                     c.execute(f"UPDATE {table} SET {','.join(k + '=?' for k in row)} WHERE id=?",
                               [*row.values(), rid])
                 elif self.command == "POST" and not rid:
-                    rid = insert(c, table, clean(table, body))
+                    row = clean(table, body)
+                    if table in ("rides", "routes"):
+                        row["profile_id"] = me["id"] if me else 0
+                    rid = insert(c, table, row)
                 else:
                     return self.send(405, {"error": "Niedozwolone"})
             if self.command == "DELETE":
                 extras.cleanup()
+                if table == "vehicles":
+                    with closing(db()) as c, c:
+                        c.execute("DELETE FROM profile_cars WHERE vehicle_id=?", [rid])
+            if self.command == "POST" and table == "vehicles":
+                auth.assign(me, int(rid))
             self.send(200, {"id": int(rid)})
+        except auth.Denied as e:
+            self.send(401 if not str(e) else 403, {"error": str(e) or "Zaloguj się"})
         except (ValueError, KeyError, TypeError, AttributeError, sqlite3.IntegrityError) as e:
             self.send(400, {"error": str(e)})
 
@@ -308,6 +369,8 @@ if __name__ == "__main__":
     init()
     extras.core = sys.modules[__name__]
     extras.init()
+    auth.core = sys.modules[__name__]
+    auth.init()
     threading.Thread(target=extras.worker, daemon=True).start()
     port = int(os.environ.get("PORT", 8000))
     print(f"Tankuj działa na porcie {port}")
