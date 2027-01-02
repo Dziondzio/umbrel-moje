@@ -1,6 +1,5 @@
 /* Koszt przejazdu dla pasażera. Mapa: OpenStreetMap, trasa: OSRM, adresy: Nominatim. */
 const trip={km:'',odoA:'',odoB:'',cons:'',price:'',extra:'',people:1,round:false,from:'',to:'',tank:1,car:0,pts:[],line:null,oneWay:0};
-const pnum=x=>parseFloat(String(x).replace(/\s/g,'').replace(',','.'))||0;
 const store={get:k=>{try{return localStorage.getItem(k)||''}catch{return''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 let mapBox,map,layer,routeNo=0;
 
@@ -8,31 +7,32 @@ function tripDefaults(){
   const T=totals(),t=trip.tank,tk=T.tanks[t];
   const cons=tk?.d?tk.l/tk.d*100:T.avg[t];
   const last=T.f.filter(x=>x.tank===t&&x.total).at(-1);
-  trip.cons=cons?cons.toFixed(1):'';
-  trip.price=last?(last.total/last.liters).toFixed(2):'';
+  trip.cons=cons?dot(cons.toFixed(1)):'';
+  trip.price=last?dot((last.total/last.liters).toFixed(2)):'';
 }
 function calc(){
   const km=pnum(trip.km)*(trip.round?2:1),liters=km*pnum(trip.cons)/100,fuel=liters*pnum(trip.price);
   const total=fuel+pnum(trip.extra),people=Math.max(1,Math.round(pnum(trip.people)));
   return{km,liters,fuel,total,people,each:total/people,ok:km>0&&fuel>0};
 }
-const field=(k,label,hint,mode='decimal')=>`<label>${label}<input data-t="${k}" value="${esc(trip[k])}" placeholder="${hint}" inputmode="${mode}" autocomplete="off"></label>`;
+const big1=(k,label,unit,rest={})=>big('',label,{cls:'line2',unit,value:trip[k],'data-t':k,inputmode:'decimal',placeholder:'0',...rest});
+const text1=(k,label,rest={})=>row1('',label,{value:trip[k],'data-t':k,placeholder:'opcjonalnie',...rest});
 
 function tripView(V){
   if(sub.trip==='debts')return debtsView(V);
   if(trip.car!==car){Object.assign(trip,{car,tank:1});tripDefaults()}
-  V.innerHTML=seg('trip',[['calc','Kalkulator'],['debts','Kto mi wisi']])+`<div class="cols"><div>${favChips()}<section class="hero ride" id="sum"></section>
-  <div class="sec"><span>Trasa</span></div><div class="group">
-    ${field('from','Skąd','opcjonalnie','text')}${field('to','Dokąd','opcjonalnie','text')}${field('km','Kilometry w jedną stronę','km')}
-    <label class="check">W obie strony<input type="checkbox" data-t="round" ${trip.round?'checked':''}></label></div>
+  V.innerHTML=seg('trip',[['calc','Kalkulator'],['debts','Kto mi wisi']])+`<div class="cols"><div>${favChips()}<section class="hero" id="sum"></section>
+  ${big('','Kilometry w jedną stronę',{unit:'km',value:trip.km,'data-t':'km',inputmode:'decimal',placeholder:'0'})}
+  ${pick('round',[[0,'W jedną stronę'],[1,'W obie strony']],+trip.round,{'data-t':'round'})}
+  <div class="group">${text1('from','Skąd')}${text1('to','Dokąd')}</div>
   <button class="wide" id="mapBtn">${mapBox?'Ukryj mapę':'Wyznacz na mapie'}</button><div id="mapSlot"></div>
-  </div><div><div class="sec"><span>Albo z licznika (cała przejechana trasa)</span></div><div class="group">${field('odoA','Licznik przed','km')}${field('odoB','Licznik po','km')}</div>
-  <div class="sec"><span>Paliwo i podział</span></div><div class="group">
-    ${vehicle().fuel2?`<label>Paliwo<select data-t="tank"><option value="1">${esc(fuelName(1))}</option><option value="2" ${trip.tank===2?'selected':''}>${esc(fuelName(2))}</option></select></label>`:''}
-    ${field('cons','Spalanie l/100 km','wpisz')}${field('price','Cena za litr','zł')}${field('extra','Parking, opłaty','zł')}${field('people','Na ile osób dzielimy','1','numeric')}
-    <label>Mój numer do BLIK<input id="blik" value="${esc(store.get('blik'))}" placeholder="opcjonalnie" inputmode="tel"></label></div>
+  <details ${trip.odoA||trip.odoB?'open':''}><summary>Policz z licznika</summary><div class="group">${text1('odoA','Licznik przed',{placeholder:'km',inputmode:'decimal'})}${text1('odoB','Licznik po',{placeholder:'km',inputmode:'decimal'})}</div></details>
+  </div><div><div class="sec"><span>Paliwo i podział</span></div>
+  ${vehicle().fuel2?pick('tank',[[1,esc(fuelName(1))],[2,esc(fuelName(2))]],trip.tank,{'data-t':'tank'}):''}
+  ${big1('cons','Spalanie','l/100')}${big1('price','Cena za litr','zł')}${big1('people','Na ile osób','os.',{inputmode:'numeric',placeholder:'1'})}
+  <div class="group">${text1('extra','Parking, opłaty',{placeholder:'zł',inputmode:'decimal'})}${row1('','Mój numer do BLIK',{id:'blik',value:store.get('blik'),placeholder:'opcjonalnie',inputmode:'tel'})}</div>
   <button class="cta" id="send">Wyślij kumplowi</button>
-  <button class="wide" id="saveRide" style="margin-top:12px">Zapisz: kto mi wisi</button><button class="wide" id="saveRoute">⭐ Zapisz jako ulubioną trasę</button></div></div>`;
+  <button class="wide" id="saveRide">Zapisz: kto mi wisi</button><button class="wide" id="saveRoute">Zapisz jako ulubioną trasę</button></div></div>`;
   if(mapBox){$('#mapSlot').append(mapBox);setTimeout(()=>map.invalidateSize(),50)}
   tripSum();
 }
@@ -68,19 +68,16 @@ function picture(s){
 function copyText(t){
   // navigator.clipboard działa tylko po HTTPS, więc zwykłe kopiowanie z pola tekstowego
   const a=document.createElement('textarea');a.value=t;a.readOnly=true;a.style.cssText='position:fixed;opacity:0';
-  $('#dlg').append(a);a.select();a.setSelectionRange(0,t.length);const ok=document.execCommand('copy');a.remove();return ok;
+  $('#dlg form').append(a);a.select();a.setSelectionRange(0,t.length);const ok=document.execCommand('copy');a.remove();return ok;
 }
 function sendSheet(){
-  if(!calc().ok)return alert('Podaj kilometry, spalanie i cenę paliwa.');
-  const s=summary(),d=$('#dlg'),url=picture(s),enc=encodeURIComponent(s.text);
-  d.innerHTML=`<div class="bar"><span></span><b>Dla kumpla</b><button id="close">Gotowe</button></div>
-    <img class="preview" src="${url}" alt="${esc(s.text)}"><p class="hint">Przytrzymaj obrazek, żeby go zapisać lub udostępnić.</p>
-    <button class="cta" id="copy">Kopiuj jako tekst</button>
-    <div class="btns" style="margin-top:12px"><a class="btn" href="https://wa.me/?text=${enc}" target="_blank" rel="noopener">WhatsApp</a><a class="btn" href="sms:?&body=${enc}">SMS</a>${navigator.share?'<button id="share">Inne…</button>':''}</div>`;
-  $('#close').onclick=()=>d.close();
+  if(!calc().ok)return toast('Podaj kilometry, spalanie i cenę paliwa',true);
+  const s=summary(),url=picture(s),enc=encodeURIComponent(s.text);
+  sheet({title:'Dla kumpla',close:'Gotowe',body:`<img class="preview" src="${url}" alt="${esc(s.text)}"><p class="hint">Przytrzymaj obrazek, żeby go zapisać lub udostępnić.</p>
+    <button type="button" class="cta" id="copy">Kopiuj jako tekst</button>
+    <div class="btns"><a href="https://wa.me/?text=${enc}" target="_blank" rel="noopener">WhatsApp</a><a href="sms:?&body=${enc}">SMS</a>${navigator.share?'<button type="button" id="share">Inne…</button>':''}</div>`});
   $('#copy').onclick=e=>{e.target.textContent=copyText(s.text)?'Skopiowano. Wklej w Messengerze':'Nie udało się skopiować'};
   if(navigator.share)$('#share').onclick=()=>navigator.share({text:s.text}).catch(()=>{});
-  d.showModal();
 }
 
 /* ---------- mapa ---------- */
@@ -107,7 +104,7 @@ function draw(){
   trip.pts.forEach((p,i)=>L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:i?'#ff3b30':'#34c759',fillOpacity:1}).addTo(layer));
   if(trip.line)L.polyline(trip.line,{color:'#0a66ff',weight:5}).addTo(layer);
 }
-function setKm(v){trip.km=v;const i=$('[data-t=km]');if(i)i.value=v;tripSum()}
+function setKm(v){v=dot(v);trip.km=v;const i=$('[data-t=km]');if(i)i.value=v;tripSum()}
 async function route(){
   const no=++routeNo;trip.line=null;draw();
   if(trip.pts.length<2){setKm('');mapMsg(trip.pts.length?'Teraz dotknij celu.':'Dotknij mapy: najpierw start, potem cel.');return}
@@ -139,10 +136,10 @@ document.addEventListener('input',e=>{
   if(e.target.id==='blik')return store.set('blik',e.target.value);
   const k=e.target.dataset?.t;if(!k)return;
   if(k==='tank'){trip.tank=+e.target.value;tripDefaults();return render()}
-  trip[k]=k==='round'?e.target.checked:e.target.value;
+  trip[k]=k==='round'?e.target.value==='1':e.target.value;
   if(k.startsWith('odo')){
     const d=pnum(trip.odoB)-pnum(trip.odoA);
-    if(pnum(trip.odoA)&&d>0){trip.round=false;$('[data-t=round]').checked=false;setKm(String(+d.toFixed(1)))}
+    if(pnum(trip.odoA)&&d>0){trip.round=false;setPick($('[data-t=round]'),0);setKm(String(+d.toFixed(1)))}
   }
   tripSum();
 });

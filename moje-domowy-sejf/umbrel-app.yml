@@ -2,19 +2,22 @@ manifestVersion: 1
 id: moje-domowy-sejf
 category: files
 name: Domowy sejf
-version: "0.1.0"
-tagline: Gwarancje, paragony i terminy
-description: Paragony, gwarancje i domowe terminy z przypomnieniami przez ntfy.
+version: "1.0.0"
+tagline: Paragony, gwarancje i domowe terminy
+description: >-
+  Zdjęcie paragonu, z którego same odczytują się sklep, data i kwota. Gwarancje, wywóz śmieci, przeglądy i subskrypcje na jednej osi czasu, z przypomnieniami przez ntfy lub Telegram. Zdjęcia nie opuszczają domu.
 developer: Dziondzio
 website: https://github.com/Dziondzio/umbrel-moje
 repo: https://github.com/Dziondzio/umbrel-moje
 support: https://github.com/Dziondzio/umbrel-moje/issues
 submitter: Dziondzio
 submission: https://github.com/Dziondzio/umbrel-moje
+icon: https://raw.githubusercontent.com/Dziondzio/umbrel-moje/main/moje-domowy-sejf/hooks/sejf/static/icon.png
 dependencies: []
 port: 8766
 gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-releaseNotes: ""
+releaseNotes: >-
+  Pierwsza wersja.

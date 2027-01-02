@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Łowca cen"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="/icon.png"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<title>Łowca cen</title><link rel="stylesheet" href="/ui.css">
+<style>
+img.badge{background:#fff;object-fit:contain;padding:2px}
+.head{display:flex;gap:14px;align-items:center;padding:4px 2px 16px}.head img{width:76px;height:76px;border-radius:18px;background:#fff;object-fit:contain;padding:4px;flex:none}.head b{display:block;font-size:19px;line-height:1.25}
+.plot{position:relative;touch-action:pan-y}.plot svg{display:block;width:100%;overflow:visible}.plot text{fill:var(--mut);font-size:11px;font-variant-numeric:tabular-nums}
+.plot .gridline{stroke:var(--line);stroke-width:.5}.plot .step{fill:none;stroke:var(--acc);stroke-width:2;stroke-linejoin:round}.plot .goal{stroke:var(--good);stroke-width:1.5;stroke-dasharray:5 4}.plot .goal+text{fill:var(--good);font-weight:600}
+.plot .cross{stroke:var(--mut);stroke-width:1}.plot circle{fill:var(--acc);stroke:var(--card);stroke-width:2}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--bg);border-radius:12px;padding:6px 10px;font-size:13px;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.2)}.tip b{display:block;font-size:15px}
+</style></head><body><div id="app">
+<header><span class="sp"></span><button class="add" id="add">+ Produkt</button><button data-tab="data">Opcje</button></header>
+<main><h1 id="title"></h1><div id="view"></div></main><nav id="nav"></nav></div>
+<dialog id="dlg"></dialog><dialog id="ask"></dialog>
+<script>const APP={name:'Łowca cen',slug:'lowca',head:'X-App',backupText:'produkty i historia cen (.zip)'}</script>
+<script src="/ui.js"></script>
+<script>
+const TABS={products:['Produkty',GLYPH.tag],drops:['Zmiany cen',GLYPH.down]};
+let S,tab='products',shown='',timer,span='90';
+const load=async()=>{S=await api('GET','/api/state');
+  for(const p of S.products){p.h=S.prices.filter(x=>x.product_id===p.id);p.price=p.h.at(-1)?.price||0;p.start=p.h[0]?.price||0;p.min=Math.min(...p.h.map(x=>x.price));p.max=Math.max(...p.h.map(x=>x.price));p.hit=!!(p.target&&p.price&&p.price<=p.target)}
+  render();clearTimeout(timer);if(S.checking)timer=setTimeout(()=>load().catch(()=>{}),4000)};
+const cash=(n,c='PLN')=>nf(n)+(c==='PLN'?' zł':' '+c);
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
+const stamp=t=>t?day(t)+', '+t.slice(11,16):'jeszcze nie';
+const pic=p=>p.image?`<img class="badge" src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:badge(GLYPH.tag,'blue');
+const pct=(a,b)=>{const x=Math.round((a/b-1)*100);return(x>0?'+':x<0?'−':'')+Math.abs(x)+'%'};
+function status(p){
+  if(p.paused)return['est','wstrzymany'];
+  if(p.error)return['bad',p.price?'cena niesprawdzona':'brak ceny'];
+  if(!p.stock)return['est','niedostępny'];
+  if(p.hit)return['good','cena docelowa'];
+  if(p.price!==p.start)return[p.price<p.start?'good':'bad',pct(p.price,p.start)];
+  return['est',p.target?'cel '+cash(p.target,p.currency):'bez zmian'];
+}
+const item=p=>{const [c,t]=status(p);return`<div class="row" role="button" tabindex="0" data-open="${p.id}">${pic(p)}<div class="txt"><b>${esc(p.name)}</b><small>${esc(host(p.url))}</small></div><div class="val"><b>${p.price?cash(p.price,p.currency):'–'}</b><span class="pill ${c}">${t}</span></div></div>`};
+
+function productsView(){
+  if(!S.products.length)return empty(GLYPH.tag,'Nic jeszcze nie śledzisz','Wklej link do produktu i ustaw cenę, przy której chcesz dostać powiadomienie.');
+  const hits=S.products.filter(p=>p.hit),rest=S.products.filter(p=>!p.hit),cheaper=S.products.filter(p=>p.price&&p.price<p.start).length,bad=S.products.filter(p=>p.error&&!p.paused).length;
+  const last=S.products.map(p=>p.last_check).sort().at(-1),by=(a,b)=>a.paused-b.paused||a.name.localeCompare(b.name,'pl');
+  const box=(t,v)=>v.length?`<section><div class="sec"><span>${t}</span><span>${v.length}</span></div><div class="list">${v.sort(by).map(item).join('')}</div></section>`:'';
+  return`<div class="cols"><div><section class="hero"><small>W cenie docelowej</small><div class="num">${hits.length}<span>z ${S.products.length}</span></div>
+    <div class="trio"><div><b>${cheaper}</b><small>taniej niż na starcie</small></div><div><b>${bad}</b><small>nieodczytane</small></div><div><b>${last?last.slice(11,16):'–'}</b><small>${last?day(last):'sprawdzono'}</small></div></div></section>
+    <button class="wide" id="all" ${S.checking?'disabled':''}>${svg(GLYPH.repeat)} ${S.checking?'Sprawdzam…':'Sprawdź wszystko teraz'}</button>
+    ${S.settings.ntfy_topic||S.settings.tg_chat?'':`<button class="alert" data-notif>${badge(GLYPH.bell,'red')}<span><b>Włącz powiadomienia</b><small>bez nich nie dowiesz się o obniżce</small></span></button>`}</div>
+    <div>${box('Kupuj teraz',hits)}${box('Śledzone',rest)}</div></div>`;
+}
+function dropsView(){
+  const ch=S.products.flatMap(p=>p.h.slice(1).map((x,i)=>({p,at:x.at,now:x.price,was:p.h[i].price}))).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,100);
+  if(!ch.length)return empty(GLYPH.down,'Jeszcze bez zmian','Gdy cena któregoś produktu się zmieni, zobaczysz to tutaj.');
+  const m={};for(const x of ch)(m[x.at.slice(0,7)]??=[]).push(x);
+  return'<div class="cols">'+Object.entries(m).map(([k,v])=>`<section><div class="sec"><span>${monthName(k)}</span><span>${v.length}</span></div><div class="list">${v.map(x=>`<div class="row" role="button" tabindex="0" data-open="${x.p.id}">${badge(x.now<x.was?GLYPH.down:GLYPH.up,x.now<x.was?'green':'red')}<div class="txt"><b>${esc(x.p.name)}</b><small>${stamp(x.at)} · było ${cash(x.was,x.p.currency)}</small></div><div class="val"><b>${cash(x.now,x.p.currency)}</b><span class="pill ${x.now<x.was?'good':'bad'}">${pct(x.now,x.was)}</span></div></div>`).join('')}</div></section>`).join('')+'</div>';
+}
+const optionsView=()=>`<div class="cols"><div><div class="sec"><span>Sprawdzanie</span></div><div class="list">${actionRow('id="when"',GLYPH.calendar,'blue',S.settings.times==='1'?'Raz dziennie':'Dwa razy dziennie',hoursText(S.settings.times,+S.settings.hour))}</div></div><div>${extraOptions()}</div></div>`;
+const hoursText=(t,h)=>'o '+(t==='1'?h+':00':[h,(h+12)%24].sort((a,b)=>a-b).map(x=>x+':00').join(' i '));
+const settingsBody=()=>({ntfy_topic:S.settings.ntfy_topic,ntfy_server:S.settings.ntfy_server,tg_backup:S.settings.tg_backup});
+function whenSheet(){
+  const f=sheet({title:'Sprawdzanie cen',body:pick('times',[['1','Raz dziennie'],['2','Dwa razy dziennie']],S.settings.times)+`<div class="sec"><span>Godzina</span><span id="txt"></span></div>`+pick('hour',[6,7,8,9,10,11,18,20].map(h=>[h,h+':00']),+S.settings.hour,{chips:true})+'<p class="hint">Przy dwóch sprawdzeniach drugie wypada 12 godzin później.</p>',
+    submit:async f=>{await api('POST','/api/do/settings',{...settingsBody(),times:f.times.value,hour:f.hour.value});$('#dlg').close();await load()}});
+  const upd=()=>{$('#txt').textContent=hoursText(f.times.value,+f.hour.value)};f.addEventListener('input',upd);upd();
+}
+function render(){
+  $('#nav').innerHTML=Object.entries(TABS).map(([k,[l,g]])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${svg(g)}${l}</button>`).join('');
+  $('#title').textContent=TABS[tab]?.[0]||'Opcje';$('#add').hidden=tab==='data';
+  const V=$('#view');V.className=shown===tab?'':'enter';if(shown!==tab)$('main').scrollTop=0;shown=tab;
+  V.innerHTML={products:productsView,drops:dropsView,data:optionsView}[tab]();
+}
+
+/* ---------- wykres: cena między zmianami jest stała, więc linia schodkowa ---------- */
+function chart(el,p){
+  const end=p.last_check||now(),T=t=>Date.parse(t.replace(' ','T')),from=span==='all'?T(p.h[0].at):Math.max(T(p.h[0].at),Date.now()-span*864e5);
+  // ostatnia cena sprzed okna obowiązuje na jego początku
+  const before=p.h.filter(x=>T(x.at)<=from).at(-1),pts=[...(before?[{t:from,v:before.price}]:[]),...p.h.filter(x=>T(x.at)>from).map(x=>({t:T(x.at),v:x.price}))];
+  const t1=Math.max(T(end),pts.at(-1).t),t0=pts[0].t,W=el.clientWidth||320,H=200,R=10,B=22,top=14;
+  let lo=Math.min(...pts.map(x=>x.v)),hi=Math.max(...pts.map(x=>x.v));const goal=p.target&&p.target>lo*.5&&p.target<hi*1.5?p.target:0;if(goal){lo=Math.min(lo,goal);hi=Math.max(hi,goal)}
+  const raw=(hi-lo||hi*.1||1)/3,mag=10**Math.floor(Math.log10(raw)),step=[1,2,5,10].map(x=>x*mag).find(x=>x>=raw);
+  const a=Math.max(0,Math.floor((lo-step*.2)/step)*step),b=Math.ceil((hi+step*.2)/step)*step,dec=step<1?2:0;
+  const ticks=[];for(let v=a;v<=b+step/9;v+=step)ticks.push(v);
+  const L=Math.max(...ticks.map(v=>nf(v,dec).length))*6.5+10,x=t=>L+(t1>t0?(t-t0)/(t1-t0):1)*(W-L-R),y=v=>top+(b-v)/(b-a)*(H-B-top);
+  let d=`M${x(pts[0].t)} ${y(pts[0].v)}`;for(const q of pts.slice(1))d+=`H${x(q.t)}V${y(q.v)}`;d+=`H${x(t1)}`;if(t1===t0)d=`M${L} ${y(pts[0].v)}H${W-R}`;
+  const lab=t=>new Date(t).toLocaleDateString('pl-PL',{day:'numeric',month:'short'}),last=pts.at(-1);
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" tabindex="0" aria-label="Historia ceny: teraz ${cash(last.v,p.currency)}, najniżej ${cash(p.min,p.currency)}, najwyżej ${cash(p.max,p.currency)}">
+    ${ticks.map(v=>`<line class="gridline" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${nf(v,dec)}</text>`).join('')}
+    <text x="${L}" y="${H-4}">${lab(t0)}</text>${lab(t1)===lab(t0)?'':`<text x="${W-R}" y="${H-4}" text-anchor="end">${lab(t1)}</text>`}
+    ${goal?`<line class="goal" x1="${L}" x2="${W-R}" y1="${y(goal)}" y2="${y(goal)}"/><text x="${L+4}" y="${y(goal)-5}">cel</text>`:''}
+    <path class="step" d="${d}"/><g class="hover" visibility="hidden"><line class="cross" y1="${top}" y2="${H-B}"/></g><circle r="5" cx="${x(t1)}" cy="${y(last.v)}"/></svg><div class="tip" hidden></div>`;
+  const g=el.querySelector('.hover'),dot1=el.querySelector('circle'),tip=el.querySelector('.tip');let idx=pts.length-1;
+  const show=t=>{const q=pts.filter(k=>k.t<=t).at(-1)||pts[0];idx=pts.indexOf(q);const X=x(t);g.setAttribute('visibility','visible');g.firstElementChild.setAttribute('x1',X);g.firstElementChild.setAttribute('x2',X);dot1.setAttribute('cx',X);dot1.setAttribute('cy',y(q.v));
+    tip.hidden=false;tip.innerHTML=`<b>${cash(q.v,p.currency)}</b>${plDate(new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString())}`;tip.style.left=Math.max(0,Math.min(W-tip.offsetWidth,X-tip.offsetWidth/2))+'px'};
+  const hide=()=>{g.setAttribute('visibility','hidden');tip.hidden=true;dot1.setAttribute('cx',x(t1));dot1.setAttribute('cy',y(last.v))};
+  el.onpointermove=el.onpointerdown=e=>{const X=e.clientX-el.getBoundingClientRect().left;show(t0+Math.max(0,Math.min(1,(X-L)/(W-L-R)))*(t1-t0))};
+  el.onpointerleave=el.onpointercancel=hide;
+  el.firstElementChild.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(pts[Math.max(0,Math.min(pts.length-1,idx+(e.key==='ArrowLeft'?-1:1)))].t)}};
+  el.firstElementChild.onblur=hide;
+}
+function productSheet(p){
+  const refresh=async()=>{await load();const q=S.products.find(x=>x.id===p.id);if(q&&$('#dlg').open)productSheet(q)};
+  const f=sheet({title:'Produkt',close:'Zamknij',cta:'Zapisz zmiany',delLabel:'Przestań śledzić',delAsk:'Usunąć produkt razem z historią cen?',
+    body:`<div class="head">${p.image?`<img src="${esc(p.image)}" alt="" referrerpolicy="no-referrer">`:badge(GLYPH.tag,'blue')}<div><b>${esc(p.name)}</b><small>${esc(host(p.url))} · sprawdzono ${stamp(p.last_check)}</small></div></div>
+      ${p.error?`<div class="alert">${badge(GLYPH.close,'red')}<span><b>Ostatnie sprawdzenie nie wyszło</b><small>${esc(p.error)}</small></span></div>`:''}
+      ${p.h.length?`<div class="result"><div><b>${cash(p.price,p.currency)}</b><small>teraz</small></div><div><b>${cash(p.min,p.currency)}</b><small>najniżej</small></div><div><b>${cash(p.max,p.currency)}</b><small>najwyżej</small></div></div>
+      <div class="card" style="margin-bottom:12px">${pick('span',[['30','30 dni'],['90','90 dni'],['365','Rok'],['all','Całość']],span)}<div class="plot" id="plot"></div></div>`:''}
+      <a class="cta" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Otwórz w sklepie</a>
+      <div class="btns"><button type="button" id="now">Sprawdź teraz</button><button type="button" id="manual">Wpisz cenę</button></div>
+      ${big('target','Cena docelowa',{unit:p.currency==='PLN'?'zł':p.currency,value:dot(p.target||''),placeholder:'0',inputmode:'decimal',hint:'<small>Powiadomię, gdy cena spadnie do tej kwoty. Puste pole: o każdej obniżce.</small>'})}
+      <div class="group">${check('any_drop','Powiadom też o mniejszych obniżkach',p.any_drop)}${check('paused','Wstrzymaj sprawdzanie',p.paused)}</div>
+      ${big('name','Nazwa',{cls:'word',value:p.name})}
+      ${p.h.length>1?`<details><summary>Historia zmian (${p.h.length})</summary><div class="list">${p.h.slice().reverse().slice(0,60).map(x=>`<div class="row plain"><div class="txt"><small>${plDate(x.at)}, ${x.at.slice(11,16)}</small></div><div class="val"><b>${cash(x.price,p.currency)}</b></div></div>`).join('')}</div></details>`:''}`,
+    submit:async f=>{const e=f.elements;await api('PUT','/api/products/'+p.id,{...p,h:undefined,name:e.name.value.trim(),target:pnum(e.target.value),any_drop:+e.any_drop.checked,paused:+e.paused.checked});$('#dlg').close();await load()},
+    del:async()=>{await api('DELETE','/api/products/'+p.id);$('#dlg').close();await load()}});
+  if(p.h.length){const draw=()=>chart($('#plot'),p);draw();f.addEventListener('input',e=>{if(e.target.name==='span'){span=e.target.value;draw()}})}
+  $('#now').onclick=async e=>{e.target.disabled=true;e.target.textContent='Sprawdzam…';try{await api('POST','/api/do/check',{id:p.id});await refresh();toast('Cena sprawdzona')}catch(x){await refresh().catch(()=>{});oops(x)}};
+  $('#manual').onclick=()=>sheet({title:'Cena ręcznie',body:big('price','Cena w sklepie',{unit:p.currency==='PLN'?'zł':p.currency,placeholder:'0',inputmode:'decimal'}),submit:async f=>{await api('POST','/api/do/price',{id:p.id,price:pnum(f.price.value)||need('Wpisz cenę',f.price)});await refresh()}});
+}
+function addSheet(){
+  let got=null,seen='',job=null;
+  const f=sheet({title:'Nowy produkt',cta:'Śledź cenę',body:`${big('url','Link do produktu',{cls:'word',placeholder:'https://…',inputmode:'url',autocapitalize:'off'})}<div id="found"></div>
+      <div id="more" hidden>${big('name','Nazwa',{cls:'word'})}<div id="own">${big('price','Cena teraz',{unit:'zł',placeholder:'0',inputmode:'decimal'})}</div>
+      ${big('target','Cena docelowa',{unit:'zł',placeholder:'0',inputmode:'decimal',hint:'<small>Puste pole: powiadomię o każdej obniżce.</small>',after:'<div class="chips" id="cut"></div>'})}</div>`,
+    submit:async()=>{
+      if(!e.url.value.trim())need('Wklej link',e.url);
+      await look();const price=got.price||pnum(e.price.value)||need('Wpisz obecną cenę',e.price);
+      const r=await api('POST','/api/products',{url:got.url,name:e.name.value.trim(),image:got.image||'',currency:got.currency||'PLN',target:pnum(e.target.value),any_drop:0,paused:0});
+      await api('POST','/api/do/price',{id:r.id,price});$('#dlg').close();await load();toast('Śledzę cenę');
+    }});
+  const e=f.elements;
+  // jedno pobranie na jeden link; zapis czeka na to, które już trwa
+  const look=()=>{const u=e.url.value.trim();if(u===seen&&job)return job;seen=u;return job=(async()=>{
+    $('#found').innerHTML='<p class="hint">Sprawdzam stronę sklepu…</p>';$('#more').hidden=true;
+    let r;try{r=await api('POST','/api/do/preview',{url:u})}catch(x){if(seen===u){job=null;$('#found').innerHTML=`<p class="hint bad">${esc(x.message)}</p>`}throw x}
+    if(seen!==u||!f.isConnected)return;
+    got=r;$('#more').hidden=false;$('#own').hidden=!!r.price;
+    if(!e.name.value||e.name.dataset.auto){e.name.value=r.name||'';e.name.dataset.auto=1}
+    $('#found').innerHTML=r.price?`<div class="list" style="margin-bottom:12px"><div class="row plain">${pic(r)}<div class="txt"><b>${esc(r.name)}</b><small>${esc(host(r.url))}${r.stock?'':' · niedostępny'}</small></div><div class="val"><b>${cash(r.price,r.currency)}</b></div></div></div>`:`<div class="alert">${badge(GLYPH.link,'orange')}<span><b>Nie odczytałem ceny</b><small>${esc(r.error)}</small></span></div>`;
+    $('#cut').innerHTML=r.price?[5,10,20,30].map(c=>`<button type="button" data-set="target" data-v="${dot((r.price*(1-c/100)).toFixed(2))}">−${c}%</button>`).join(''):'';
+  })()};
+  let wait;f.addEventListener('input',x=>{if(x.target===e.name)delete e.name.dataset.auto;if(x.target===e.url){clearTimeout(wait);if(/https?:\/\/\S+\.\S+/.test(e.url.value))wait=setTimeout(()=>look().catch(()=>{}),500)}});
+  e.url.focus();
+}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-tab],[data-open],#add,#all,#when');if(!t)return;
+  if(t.dataset.tab){tab=t.dataset.tab;render()}
+  else if(t.dataset.open)productSheet(S.products.find(p=>p.id===+t.dataset.open));
+  else if(t.id==='add')addSheet();
+  else if(t.id==='when')whenSheet();
+  else try{await api('POST','/api/do/check_all');S.checking=true;render();toast('Sprawdzam ceny, to chwilę potrwa');timer=setTimeout(()=>load().catch(()=>{}),4000)}catch(x){oops(x)}
+});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#dlg').open)load().catch(()=>{})});
+load().catch(x=>$('#view').textContent=x.message);
+</script></body></html>

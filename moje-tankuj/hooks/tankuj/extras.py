@@ -282,10 +282,12 @@ def report(vid, prices):
                      f"<p>{e(r['notes'] or '')}</p>{imgs}</section>")
     return f"""<!doctype html><html lang="pl"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Książka serwisowa</title>
-<style>body{{font:16px/1.4 -apple-system,system-ui,sans-serif;max-width:720px;margin:auto;padding:20px;color:#000;background:#fff}}
-section{{border-top:1px solid #ccc;padding:10px 0}}h2{{font-size:18px;margin:0}}p{{margin:4px 0;color:#444}}
-img{{max-width:48%;margin:6px 1% 0 0;vertical-align:top}}button{{font:inherit;padding:10px 18px}}
-@media print{{button,a{{display:none}}section{{break-inside:avoid}}}}</style>
+<style>:root{{color-scheme:light}}*{{box-sizing:border-box}}body{{font:17px/1.35 -apple-system,system-ui,sans-serif;max-width:720px;margin:auto;padding:20px 16px;color:#000;background:#f2f2f7}}
+h1{{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:10px 0 4px}}h2{{font-size:19px;margin:0}}p{{margin:4px 0;color:#6c6c70;font-size:15px}}
+section{{background:#fff;border-radius:18px;padding:16px;margin-bottom:12px}}
+img{{width:calc(50% - 8px);margin:8px 8px 0 0;border-radius:14px;vertical-align:top}}
+.top{{display:flex;gap:8px;margin:16px 0}}.top>*{{flex:1;text-align:center;font-family:inherit;font-size:15px;font-weight:600;line-height:1.3;padding:14px 6px;border:0;border-radius:16px;background:#fff;color:#007aff;text-decoration:none;cursor:pointer}}.top button{{background:#007aff;color:#fff}}
+@media print{{body{{background:#fff;padding:0}}.top{{display:none}}section{{break-inside:avoid;border:1px solid #c6c6c8}}}}</style>
 <h1>Książka serwisowa</h1><p>{e(v['name'])} {e(v['plate'] or '')} · wygenerowano {date.today()}</p>
-<p><button onclick="print()">Drukuj / zapisz PDF</button> <a href="?ceny={0 if prices else 1}">{'Ukryj ceny' if prices else 'Pokaż ceny'}</a></p>
+<div class="top"><button onclick="print()">Drukuj / zapisz PDF</button> <a href="?ceny={0 if prices else 1}">{'Ukryj ceny' if prices else 'Pokaż ceny'}</a></div>
 {''.join(items) or '<p>Brak wpisów serwisowych.</p>'}</html>"""

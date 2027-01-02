@@ -1,0 +1,23 @@
+manifestVersion: 1
+id: moje-lowca-cen
+category: finance
+name: Łowca cen
+version: "1.0.0"
+tagline: Pilnuje cen i daje znać o obniżce
+description: >-
+  Wklejasz link do produktu i ustawiasz cenę docelową. Aplikacja sprawdza ją raz lub dwa razy dziennie, rysuje wykres i wysyła powiadomienie przez ntfy lub Telegram.
+developer: Dziondzio
+website: https://github.com/Dziondzio/umbrel-moje
+repo: https://github.com/Dziondzio/umbrel-moje
+support: https://github.com/Dziondzio/umbrel-moje/issues
+submitter: Dziondzio
+submission: https://github.com/Dziondzio/umbrel-moje
+icon: https://raw.githubusercontent.com/Dziondzio/umbrel-moje/main/moje-lowca-cen/hooks/lowca/static/icon.png
+dependencies: []
+port: 8767
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+releaseNotes: >-
+  Pierwsza wersja.

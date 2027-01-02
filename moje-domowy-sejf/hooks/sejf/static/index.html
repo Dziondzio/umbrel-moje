@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sejf"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="/icon.png"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<title>Domowy sejf</title><link rel="stylesheet" href="/ui.css">
+<style>
+.axis{position:relative}.axis .row{align-items:center}
+.axis .row::after{content:"";position:absolute;left:32px;top:50%;bottom:-50%;border-left:2px solid var(--line)}.axis .row:last-child::after{display:none}
+.axis .badge{z-index:1}.axis .row+.row::before{left:64px}
+.card.ocr{margin-bottom:12px}.ocr{display:flex;align-items:center;gap:12px}.ocr .txt{white-space:normal}.meter{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin-top:8px}.meter i{display:block;height:100%;width:0;border-radius:3px;background:var(--acc);transition:width .2s}
+.field.read{box-shadow:inset 0 0 0 2px var(--on)}
+.search{width:100%;background:var(--card);border-radius:16px;padding:12px 16px;margin-bottom:16px;outline:0}
+</style></head><body><div id="app">
+<header><span class="sp"></span><button class="add" id="add"></button><button data-tab="data">Opcje</button></header>
+<main><h1 id="title"></h1><div id="view"></div></main><nav id="nav"></nav></div>
+<dialog id="dlg"></dialog><dialog id="ask"></dialog>
+<script>const APP={name:'Domowy sejf',slug:'sejf',head:'X-App'}</script>
+<script src="/ui.js"></script><script src="/paragon.js"></script>
+<script>
+const KIND={gwarancja:['Gwarancje',GLYPH.shield,'green'],smieci:['Wywóz śmieci',GLYPH.bin,'teal'],przeglad:['Przeglądy',GLYPH.wrench,'orange'],subskrypcja:['Subskrypcje',GLYPH.repeat,'purple'],inne:['Inne terminy',GLYPH.calendar,'blue']};
+const ONE={smieci:'Wywóz śmieci',przeglad:'Przegląd',subskrypcja:'Subskrypcja',inne:'Termin'};
+/* kolory pojemników według krajowego systemu segregacji */
+const BINS=[['Zmieszane','gray'],['Plastik i metal','yellow'],['Papier','blue'],['Szkło','green'],['Bio','brown'],['Gabaryty','indigo']];
+const TABS={axis:['Oś czasu',GLYPH.calendar],receipts:['Paragony',GLYPH.receipt],events:['Terminy',GLYPH.bell]};
+const UNITS={day:['dzień','dni'],week:['tydzień','tygodnie'],month:['miesiąc','miesiące'],year:['rok','lata']};
+let S,tab='axis',filter='',query='',shown='';
+const load=async()=>{S=await api('GET','/api/state');render()};
+const when=n=>n<-1?`${-n} dni po terminie`:n===-1?'wczoraj':n===0?'dzisiaj':n===1?'jutro':`za ${n} dni`;
+const icon=x=>{const [,g,c]=KIND[x.kind];return badge(g,x.kind==='smieci'?(BINS.find(b=>b[0]===x.title)||[,c])[1]:c)};
+const entry=x=>`<div class="row" role="button" tabindex="0" data-open="${x.src}:${x.id}">${icon(x)}<div class="txt"><b>${esc(x.title)}</b><small>${[x.kind==='gwarancja'?'koniec gwarancji':KIND[x.kind][0],x.sub&&esc(x.sub),x.amount&&zl(x.amount)].filter(Boolean).join(' · ')}</small></div>
+  <div class="val"><b>${day(x.date)}</b><span class="pill ${x.days<0?'bad':x.days<=7?'':'est'}">${when(x.days)}</span></div></div>`;
+const monthly=e=>e.every?e.amount/e.every*{day:30.4,week:4.35,month:1,year:1/12}[e.unit]:0;
+const every=e=>!e.every?(e.dates?'wybrane daty':'jednorazowo'):e.every===1?{day:'codziennie',week:'co tydzień',month:'co miesiąc',year:'co rok'}[e.unit]:`co ${e.every} ${e.unit==='month'&&e.every>4?'miesięcy':e.unit==='week'&&e.every>4?'tygodni':e.unit==='year'&&e.every>4?'lat':UNITS[e.unit][1]}`;
+const warrantyEnd=r=>r.warranty?addMonths(r.date,r.warranty):'';
+
+function axisView(){
+  const all=S.timeline,list=filter?all.filter(x=>x.kind===filter):all;
+  if(!all.length)return empty(GLYPH.home,'Tu będzie oś czasu','Dodaj paragon z gwarancją, wywóz śmieci, przegląd albo subskrypcję.');
+  const next=all.find(x=>x.days>=0),late=all.filter(x=>x.days<0).length,week=all.filter(x=>x.days>=0&&x.days<=7).length,soon=all.filter(x=>x.days>=0&&x.days<=30).length;
+  const groups={};
+  for(const x of list)(groups[x.days<0?'Po terminie':x.days===0?'Dzisiaj':x.days===1?'Jutro':x.days<=7?'Najbliższe 7 dni':monthName(x.date.slice(0,7))]??=[]).push(x);
+  const kinds=Object.keys(KIND).filter(k=>all.some(x=>x.kind===k));
+  return`<div class="cols"><div>${next?`<section class="hero"><small>Najbliżej · ${esc(next.title)}</small><div class="num">${next.days?next.days:'dziś'}<span>${next.days?(next.days===1?'dzień':'dni'):day(next.date)}</span></div>
+    <div class="trio"><div><b>${week}</b><small>w 7 dni</small></div><div><b>${soon}</b><small>w 30 dni</small></div><div><b>${late}</b><small>po terminie</small></div></div></section>`:''}
+    ${kinds.length>1?`<div class="chips scroll"><button data-filter="" class="${filter?'':'on'}">Wszystko</button>${kinds.map(k=>`<button data-filter="${k}" class="${filter===k?'on':''}">${KIND[k][0]}</button>`).join('')}</div>`:''}</div>
+    <div>${Object.entries(groups).map(([g,v])=>`<section><div class="sec"><span>${g}</span><span>${v.length}</span></div><div class="list axis">${v.map(entry).join('')}</div></section>`).join('')||'<p class="hint">Nic w tej kategorii.</p>'}</div></div>`;
+}
+function receiptList(){
+  const q=query.toLowerCase(),list=S.receipts.filter(r=>!q||[r.shop,r.title,r.notes,r.date,dot(r.amount)].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  const m={};for(const r of list)(m[r.date.slice(0,7)]??=[]).push(r);
+  return Object.entries(m).map(([k,v])=>`<section><div class="sec"><span>${monthName(k)}</span><span>${zl(sum(v,'amount'))}</span></div><div class="list">${v.map(r=>{
+    const pic=S.photos.find(p=>p.kind==='receipts'&&p.ref_id===r.id),end=warrantyEnd(r);
+    return`<div class="row" role="button" tabindex="0" data-open="receipts:${r.id}">${pic?`<img class="badge" src="/photo/${pic.id}" alt="" loading="lazy">`:badge(GLYPH.receipt,'blue')}<div class="txt"><b>${esc(r.title||r.shop)}</b><small>${[day(r.date),r.title&&esc(r.shop)].filter(Boolean).join(' · ')}</small></div>
+      <div class="val"><b>${zl(r.amount)}</b>${end?`<span class="pill ${end<today()?'est':'good'}">${end<today()?'po gwarancji':'do '+new Date(end+'T12:00').toLocaleDateString('pl-PL',{month:'2-digit',year:'numeric'})}</span>`:''}</div></div>`}).join('')}</div></section>`).join('')||'<p class="hint">Nie znaleziono paragonu.</p>';
+}
+function receiptsView(){
+  if(!S.receipts.length)return empty(GLYPH.receipt,'Brak paragonów','Zrób zdjęcie. Sklep, data i kwota wpiszą się same, a Ty tylko je sprawdzisz.');
+  const m=today().slice(0,7),active=S.receipts.filter(r=>warrantyEnd(r)>=today());
+  return`<div class="cols"><div><section class="hero"><small>Wydatki z paragonów w tym miesiącu</small><div class="num">${nf(sum(S.receipts.filter(r=>r.date.startsWith(m)),'amount'))}<span>zł</span></div>
+    <div class="trio"><div><b>${S.receipts.length}</b><small>paragony</small></div><div><b>${active.length}</b><small>na gwarancji</small></div><div><b>${zl(sum(active,'amount'))}</b><small>wartość</small></div></div></section>
+    <input class="search" id="q" type="search" placeholder="Szukaj: sklep, rzecz, kwota" aria-label="Szukaj paragonu" value="${esc(query)}"></div><div id="found">${receiptList()}</div></div>`;
+}
+function eventsView(){
+  const on=S.events.filter(e=>!e.done),done=S.events.filter(e=>e.done);
+  if(!S.events.length)return empty(GLYPH.bell,'Brak terminów','Dodaj wywóz śmieci, przegląd pieca, subskrypcję albo dowolny termin.');
+  const subs=on.filter(e=>e.kind==='subskrypcja'),cost=subs.reduce((s,e)=>s+monthly(e),0);
+  const item=e=>{const n=S.timeline.find(x=>x.src==='events'&&x.id===e.id);
+    return`<div class="row" role="button" tabindex="0" data-open="events:${e.id}">${icon(e)}<div class="txt"><b>${esc(e.title)}</b><small>${[every(e),e.amount&&zl(e.amount)].filter(Boolean).join(' · ')}</small></div><div class="val"><b>${e.done?'zrobione':n?day(n.date):'–'}</b>${n?`<span class="pill ${n.days<0?'bad':n.days<=7?'':'est'}">${when(n.days)}</span>`:''}</div></div>`};
+  const parts=Object.keys(ONE).map(k=>[KIND[k][0],on.filter(e=>e.kind===k)]).concat([['Zrobione',done]]).filter(([,v])=>v.length);
+  return`${subs.length?`<section class="hero"><small>Subskrypcje miesięcznie</small><div class="num">${nf(cost)}<span>zł</span></div><div class="trio"><div><b>${zl(cost*12)}</b><small>rocznie</small></div><div><b>${subs.length}</b><small>aktywne</small></div></div></section>`:''}
+    <div class="cols">${parts.map(([n,v])=>`<section><div class="sec"><span>${n}</span><span>${v.length}</span></div><div class="list">${v.map(item).join('')}</div></section>`).join('')}</div>`;
+}
+function optionsView(){
+  return`<div class="cols"><div>${extraOptions()}</div><div><div class="sec"><span>Dane</span></div><div class="list"><a class="row" href="/api/export/paragony">${badge(GLYPH.up,'orange')}<div class="txt"><b>Paragony do arkusza</b><small>plik CSV dla Excela</small></div></a></div></div></div>`;
+}
+APP.notifExtra=s=>{const o=(n,a)=>pick(n,a.map(h=>[h,h+':00']),s[n],{chips:true,'data-extra':''});
+  return`<div class="sec"><span>Godzina przypomnień</span></div>${o('hour',[7,8,9,12,17,20])}<div class="sec"><span>Śmieci dzień wcześniej o</span></div>${o('bin_hour',[16,17,18,19,20,21])}`};
+function render(){
+  $('#nav').innerHTML=Object.entries(TABS).map(([k,[l,g]])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${svg(g)}${l}</button>`).join('');
+  $('#add').textContent=tab==='receipts'?'+ Paragon':tab==='events'?'+ Termin':'+ Dodaj';$('#add').hidden=tab==='data';
+  $('#title').textContent=TABS[tab]?.[0]||'Opcje';
+  const V=$('#view');V.className=shown===tab?'':'enter';if(shown!==tab)$('main').scrollTop=0;shown=tab;
+  V.innerHTML={axis:axisView,receipts:receiptsView,events:eventsView,data:optionsView}[tab]();
+}
+
+/* ---------- formularze ---------- */
+const LEFT=[['60','60 dni'],['30','30 dni'],['14','14 dni'],['7','7 dni'],['3','3 dni'],['1','1 dzień'],['0','w dniu']];
+const remindBox=v=>`<div class="sec"><span>Przypomnij wcześniej</span></div>${multi('remind',LEFT,v)}`;
+function chooseSheet(){
+  sheet({title:'Co dodać?',body:`<div class="list">${actionRow('data-new="receipt"',GLYPH.camera,'blue','Paragon','zdjęcie, kwota i gwarancja')}${Object.entries({smieci:'kosz, który wystawiasz',przeglad:'piec, komin, auto, klimatyzacja',subskrypcja:'Netflix, telefon, ubezpieczenie',inne:'dowolna data'}).map(([k,t])=>actionRow(`data-new="${k}"`,KIND[k][1],KIND[k][2],ONE[k],t)).join('')}</div>`});
+}
+function receiptSheet(r){
+  const v=r||{date:today(),remind:'30,7',warranty:0},typed=new Set();let reading=false;
+  const opts=[[0,'Bez'],[12,'Rok'],[24,'2 lata'],[36,'3 lata'],[60,'5 lat']];if(v.warranty&&!opts.some(o=>o[0]===v.warranty))opts.push([v.warranty,v.warranty+' mies.']);
+  const f=sheet({title:r?'Paragon':'Nowy paragon',cta:r?'Zapisz zmiany':'Dodaj paragon',delAsk:'Usunąć paragon razem ze zdjęciami?',
+    body:`${photoBox('receipts',r,r?'Dodaj zdjęcie':'Zrób zdjęcie paragonu')}<div class="card ocr" id="ocr" hidden></div>
+      ${big('amount','Kwota',{unit:'zł',value:dot(v.amount||''),placeholder:'0',inputmode:'decimal'})}
+      ${big('shop','Sklep',{cls:'word',value:v.shop,placeholder:'np. Media Expert'})}
+      ${big('title','Co kupiono',{cls:'word',value:v.title,placeholder:'np. pralka Bosch'})}
+      ${big('date','Data zakupu',{cls:'word',type:'date',value:v.date,max:today()})}
+      <div class="sec"><span>Gwarancja</span><span id="until"></span></div>${pick('warranty',opts,v.warranty,{chips:true})}<div id="rem">${remindBox(v.remind)}</div>
+      ${big('notes','Notatka',{cls:'word',area:true,value:v.notes,placeholder:'numer seryjny, numer zamówienia…'})}`,
+    submit:async()=>{
+      const b={date:e.date.value||need('Wybierz datę zakupu',e.date),shop:e.shop.value.trim(),title:e.title.value.trim(),amount:pnum(e.amount.value),warranty:+e.warranty.value,remind:e.remind.value,notes:e.notes.value};
+      if(!b.shop&&!b.title)need('Wpisz sklep albo nazwę zakupu',e.shop);
+      const x=await api(r?'PUT':'POST','/api/receipts'+(r?'/'+r.id:''),b);
+      await uploadQueued('receipts',x.id);$('#dlg').close();await load();
+    },
+    del:r&&(async()=>{await api('DELETE','/api/receipts/'+r.id);$('#dlg').close();await load()})});
+  const e=f.elements;
+  const until=()=>{const w=+e.warranty.value;$('#until').textContent=w&&e.date.value?'do '+plDate(addMonths(e.date.value,w)):'';$('#rem').hidden=!w};
+  f.addEventListener('input',x=>{typed.add(x.target.name);x.target.closest('.field')?.classList.remove('read');until()});until();
+  APP.photo=r?null:async file=>{
+    if(reading)return;reading=true;
+    const box=$('#ocr'),say=(t,s,m)=>{if(box.isConnected){box.hidden=false;box.innerHTML=`${badge(GLYPH.receipt,'blue')}<div class="txt"><b>${t}</b><small>${s}</small>${m==null?'':`<div class="meter"><i style="width:${Math.round(m*100)}%"></i></div>`}</div>`}};
+    say('Czytam paragon…','Za pierwszym razem trwa to dłużej',0);
+    try{
+      const got=await readReceipt(file,p=>{const i=box.querySelector('.meter i');if(i)i.style.width=Math.round(p*100)+'%'});
+      if(!box.isConnected)return;
+      const names={amount:'kwotę',shop:'sklep',date:'datę'},ok=[];
+      for(const k in names)if(got[k]){ok.push(names[k]);if(!typed.has(k)){e[k].value=k==='amount'?dot(got[k].toFixed(2)):got[k];e[k].closest('.field').classList.add('read')}}
+      until();
+      const miss=Object.keys(names).filter(k=>!got[k]).map(k=>names[k]);
+      say(ok.length?'Odczytano '+ok.join(', '):'Nie udało się nic odczytać',ok.length?'Sprawdź pola w zielonej ramce'+(miss.length?'. Dopisz '+miss.join(' i ')+'.':'.'):'Wpisz dane ręcznie albo zrób zdjęcie z bliska, na wprost i przy dobrym świetle.');
+    }catch(x){say('OCR nie zadziałał','Wpisz dane ręcznie. Zdjęcie zostanie zapisane.')}
+    finally{reading=false}
+  };
+}
+function eventSheet(kind,r){
+  APP.photo=null;
+  const def={smieci:{every:2,unit:'week',remind:'1'},przeglad:{every:1,unit:'year',remind:'30,7'},subskrypcja:{every:1,unit:'month',remind:'3'},inne:{every:0,unit:'',remind:'7,1'}}[kind];
+  const v=r||{...def,date:today(),dates:''},rep=v.every?`${v.every}:${v.unit}`:'0:';
+  const list={smieci:[['1:week','Co tydzień'],['2:week','Co 2 tygodnie'],['4:week','Co 4 tygodnie'],['1:month','Co miesiąc'],['0:','Wybrane daty']],
+    subskrypcja:[['1:month','Co miesiąc'],['3:month','Co 3 miesiące'],['6:month','Co pół roku'],['1:year','Co rok'],['0:','Jednorazowo']]}[kind]||[['0:','Jednorazowo'],['1:month','Co miesiąc'],['6:month','Co pół roku'],['1:year','Co rok'],['2:year','Co 2 lata'],['5:year','Co 5 lat']];
+  if(!list.some(x=>x[0]===rep))list.push([rep,every(v)]);
+  const names={smieci:BINS.map(b=>b[0]),przeglad:['Piec gazowy','Kominiarz','Klimatyzacja','Gaśnica'],subskrypcja:['Netflix','Spotify','Telefon','Internet'],inne:['Dowód osobisty','Paszport','Podatek']}[kind];
+  const f=sheet({title:r?ONE[kind]:'Nowy termin: '+ONE[kind].toLowerCase(),cta:r?'Zapisz zmiany':'Dodaj',
+    body:`${r&&!r.done&&!['smieci','subskrypcja'].includes(kind)?`<button type="button" class="wide" id="done">${svg(GLYPH.check)} Zrobione</button>`:''}
+      ${big('title',kind==='smieci'?'Frakcja':'Nazwa',{cls:'word',value:v.title,placeholder:'np. '+names[0],after:hints('title',names.map(n=>[n,n]))})}
+      ${kind==='subskrypcja'||kind==='przeglad'?big('amount','Kwota',{cls:'line2',unit:'zł',value:dot(v.amount||''),placeholder:'0',inputmode:'decimal'}):''}
+      <div class="sec"><span>Powtarzanie</span></div>${pick('rep',list,rep,{chips:true})}
+      <div id="one">${big('date',kind==='smieci'?'Najbliższy wywóz':kind==='subskrypcja'?'Najbliższa płatność':'Termin',{cls:'word',type:'date',value:v.date})}</div>
+      ${kind==='smieci'?`<div id="many">${big('dates','Daty z harmonogramu',{cls:'word',area:true,value:v.dates.split(',').filter(Boolean).map(d=>d.split('-').reverse().join('.')).join(', '),placeholder:'12.01, 26.01, 9.02.2027',hint:'<small>Przepisz albo wklej z harmonogramu gminy. Bez roku przyjmę najbliższy.</small>'})}</div>`:''}
+      ${remindBox(v.remind)}
+      ${big('notes','Notatka',{cls:'word',area:true,value:v.notes,placeholder:'opcjonalnie'})}${photoBox('events',r,'Dodaj zdjęcie lub dokument')}`,
+    submit:async()=>{
+      const [n,u]=e.rep.value.split(':'),many=kind==='smieci'&&!+n;
+      const b={kind,title:e.title.value.trim()||need('Wpisz nazwę',e.title),amount:pnum(e.amount?.value||0),every:+n,unit:u,remind:e.remind.value,notes:e.notes.value,done:0,
+        dates:many?readDates(e.dates.value).join(',')||need('Wpisz co najmniej jedną datę',e.dates):'',date:many?'':e.date.value||need('Wybierz datę',e.date)};
+      const x=await api(r?'PUT':'POST','/api/events'+(r?'/'+r.id:''),b);
+      await uploadQueued('events',x.id);$('#dlg').close();await load();
+    },
+    del:r&&(async()=>{await api('DELETE','/api/events/'+r.id);$('#dlg').close();await load()})});
+  const e=f.elements,mode=()=>{const many=kind==='smieci'&&e.rep.value==='0:';$('#one').hidden=many;if($('#many'))$('#many').hidden=!many};
+  f.addEventListener('input',mode);mode();
+  if($('#done'))$('#done').onclick=()=>doneSheet(r);
+}
+/* „12.01, 26.1.2027, 2027-02-09” → daty; brak roku oznacza najbliższy taki dzień */
+function readDates(text){
+  const out=[],t=today();let rest=text.replace(/(\d{4})-(\d\d)-(\d\d)/g,(_,y,m,d)=>` ${d}.${m}.${y} `);
+  for(const m of rest.matchAll(/(\d{1,2})\s*[./-]\s*(\d{1,2})(?:\s*[./-]\s*(\d{4}))?/g)){
+    const mk=y=>`${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;let iso=mk(m[3]||t.slice(0,4));if(!m[3]&&iso<t)iso=mk(+t.slice(0,4)+1);
+    const d=new Date(iso+'T00:00Z');if(isNaN(d)||d.toISOString().slice(0,10)!==iso)throw new Error('Nie ma takiej daty: '+m[0]);out.push(iso);
+  }
+  return[...new Set(out)].sort();
+}
+function doneSheet(r){
+  const next=r.every?(r.unit==='month'||r.unit==='year'?addMonths(today(),r.every*(r.unit==='year'?12:1)):new Date(Date.parse(today())+r.every*(r.unit==='week'?7:1)*864e5).toISOString().slice(0,10)):'';
+  sheet({title:'Zrobione',cta:'Zapisz',body:`${big('next','Następny termin',{cls:'word',type:'date',value:next,hint:'<small>Puste pole kończy ten termin.</small>'})}`,
+    submit:async f=>{await api('POST','/api/do/done',{id:r.id,next:f.next.value});$('#dlg').close();await load();toast(f.next.value?'Następny termin: '+plDate(f.next.value):'Odhaczone')}});
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-tab],[data-filter],[data-new],[data-open],#add');if(!t)return;
+  if(t.dataset.tab){tab=t.dataset.tab;render()}
+  else if(t.dataset.filter!=null){filter=t.dataset.filter;render()}
+  else if(t.dataset.new)t.dataset.new==='receipt'?receiptSheet():eventSheet(t.dataset.new);
+  else if(t.dataset.open){const [src,id]=t.dataset.open.split(':'),r=S[src].find(x=>x.id===+id);src==='receipts'?receiptSheet(r):eventSheet(r.kind,r)}
+  else tab==='receipts'?receiptSheet():chooseSheet();
+});
+document.addEventListener('input',e=>{if(e.target.id==='q'){query=e.target.value;$('#found').innerHTML=receiptList()}});
+// po powrocie do aplikacji odśwież, bo mógł zmienić się dzień
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#dlg').open)load().catch(()=>{})});
+load().catch(x=>$('#view').textContent=x.message);
+</script></body></html>

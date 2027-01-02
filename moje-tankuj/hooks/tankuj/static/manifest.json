@@ -1,1 +1,1 @@
-{"name":"Tankuj","short_name":"Tankuj","start_url":"/","display":"standalone","background_color":"#111418","theme_color":"#111418","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}]}
+{"name":"Tankuj","short_name":"Tankuj","start_url":"/","display":"standalone","background_color":"#f2f2f7","theme_color":"#f2f2f7","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"},{"src":"/icon.png","sizes":"512x512","type":"image/png"}]}

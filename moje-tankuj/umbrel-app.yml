@@ -2,20 +2,22 @@ manifestVersion: 1
 id: moje-tankuj
 category: automation
 name: Tankuj
-version: "1.7.0"
+version: "1.8.0"
 tagline: Dziennik tankowań i kosztów auta
 description: >-
-  Tankowania, spalanie, koszty, przypomnienia i import z Fuelio.
-  Dane zostają na Twoim Umbrelu.
-developer: ja
-website: https://github.com
+  Tankowania, spalanie, koszty, przypomnienia i import z Fuelio. Dane zostają na Twoim Umbrelu.
+developer: Dziondzio
+website: https://github.com/Dziondzio/umbrel-moje
+repo: https://github.com/Dziondzio/umbrel-moje
+support: https://github.com/Dziondzio/umbrel-moje/issues
+submitter: Dziondzio
+submission: https://github.com/Dziondzio/umbrel-moje
+icon: https://raw.githubusercontent.com/Dziondzio/umbrel-moje/main/moje-tankuj/hooks/tankuj/static/icon.png
 dependencies: []
-repo: https://github.com
-support: https://github.com
 port: 8765
 gallery: []
 path: ""
 defaultUsername: ""
 defaultPassword: ""
-submitter: ja
-submission: https://github.com
+releaseNotes: >-
+  Jeden wygląd we wszystkich formularzach, zakładkach i w raporcie. Nowa ikona. Pytania i komunikaty w aplikacji zamiast okienek przeglądarki.

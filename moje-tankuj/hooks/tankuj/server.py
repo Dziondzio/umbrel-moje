@@ -259,6 +259,8 @@ class Handler(BaseHTTPRequestHandler):
                      "/manifest.json": ("manifest.json", "application/manifest+json"),
                      "/icon.svg": ("icon.svg", "image/svg+xml"),
                      "/icon.png": ("icon.png", "image/png"),
+                     "/ui.css": ("ui.css", "text/css; charset=utf-8"),
+                     "/ui.js": ("ui.js", "text/javascript; charset=utf-8"),
                      "/more.js": ("more.js", "text/javascript; charset=utf-8"),
                      "/fill.js": ("fill.js", "text/javascript; charset=utf-8"),
                      "/trip.js": ("trip.js", "text/javascript; charset=utf-8"),
