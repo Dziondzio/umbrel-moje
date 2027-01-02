@@ -1,0 +1,20 @@
+manifestVersion: 1
+id: domowy-sejf
+category: files
+name: Domowy sejf
+version: "0.1.0"
+tagline: Gwarancje, paragony i terminy
+description: Paragony, gwarancje i domowe terminy z przypomnieniami przez ntfy.
+developer: twojlogin
+website: https://github.com/twojlogin/umbrel-domowy-sejf
+repo: https://github.com/twojlogin/umbrel-domowy-sejf
+support: https://github.com/twojlogin/umbrel-domowy-sejf/issues
+submitter: twojlogin
+submission: https://github.com/twojlogin/umbrel-domowy-sejf
+dependencies: []
+port: 8765
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+releaseNotes: ""
