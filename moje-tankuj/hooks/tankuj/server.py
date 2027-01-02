@@ -260,6 +260,7 @@ class Handler(BaseHTTPRequestHandler):
                      "/icon.svg": ("icon.svg", "image/svg+xml"),
                      "/icon.png": ("icon.png", "image/png"),
                      "/more.js": ("more.js", "text/javascript; charset=utf-8"),
+                     "/fill.js": ("fill.js", "text/javascript; charset=utf-8"),
                      "/trip.js": ("trip.js", "text/javascript; charset=utf-8"),
                      "/leaflet.js": ("leaflet.js", "text/javascript; charset=utf-8"),
                      "/leaflet.css": ("leaflet.css", "text/css; charset=utf-8")}

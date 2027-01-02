@@ -144,6 +144,23 @@ nav{position:static;flex:none;background:var(--card);-webkit-backdrop-filter:non
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 22px;justify-items:center;margin-top:8px}.pad button{width:68px;height:68px;border-radius:50%;background:var(--card);color:var(--fg);font-size:28px}.pad button.t{background:none;font-size:15px;color:var(--acc)}
 @media(max-height:660px){.box h2{margin-bottom:8px}.box .av{width:48px;height:48px;font-size:20px}.pad{gap:6px 22px}.pad button{width:54px;height:54px;font-size:24px}}
 @media(max-height:449px){#lock .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:560px;align-items:center}.pad button{width:46px;height:46px;font-size:20px}}
+/* ekran tankowania: cała wysokość, żeby klawiatura nie zasłaniała pól */
+dialog.fill{top:0;bottom:0;height:100%;max-height:100%;border-radius:0;padding-top:env(safe-area-inset-top);overscroll-behavior:contain}
+.fill .seg{margin-bottom:12px}.fill .seg button{padding:10px 6px}
+.field{display:block;background:var(--card);border-radius:18px;padding:12px 16px;margin-bottom:12px;min-height:0;white-space:normal}.field+.field{border:0}
+.field>span{font-size:13px;font-weight:600;color:var(--mut)}.field .seg{margin-bottom:6px}
+.field>div:not(.seg):not(.chips){display:flex;align-items:baseline;gap:8px}
+.field input{flex:1;min-width:0;width:100%;text-align:left!important;text-align-last:left!important;color:var(--fg)!important;font-size:40px;font-weight:800;letter-spacing:-.02em;min-height:52px;caret-color:var(--acc);outline:0}
+.field input::placeholder{color:var(--line)}.field em{font-style:normal;font-size:20px;font-weight:600;color:var(--mut)}
+.field:focus-within{box-shadow:0 0 0 2px var(--acc)}
+.line2{display:flex;align-items:center;justify-content:space-between}.line2>div{width:55%}.line2 input{font-size:26px;text-align:right!important;text-align-last:right!important;min-height:36px}.line2 em{font-size:15px}
+.fill .chips{margin:6px 0 0;flex-wrap:wrap}.fill .chips button{background:var(--fill);border-radius:16px;padding:7px 14px;font-size:14px;font-weight:600}.chips[hidden]{display:none}
+.result{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;color:#fff;border-radius:18px;padding:14px 6px;background:linear-gradient(145deg,#0a66ff,#4b32c3)}
+.result b{display:block;font-size:18px;white-space:nowrap}.result small{color:#fff;opacity:.75}
+.fill details{margin-bottom:16px}.fill summary{color:var(--acc);font-weight:600;padding:8px 4px 14px;cursor:pointer}
+.fill details>.chips{margin:-6px 0 14px}.fill details>.chips button{background:var(--card)}
+button:disabled{opacity:.4}
+@media(max-height:660px){.field{padding:8px 14px;margin-bottom:8px}.field input{font-size:30px;min-height:40px}.line2 input{font-size:22px}.fill .seg{margin-bottom:8px}}
 </style></head><body><div id="app">
 <header><select id="car" aria-label="Auto"></select><span class="sp"></span><button class="add" id="add" hidden></button><button data-tab="data">Opcje</button></header>
 <main><h1 id="title"></h1><div id="view"></div>
@@ -152,6 +169,7 @@ nav{position:static;flex:none;background:var(--card);-webkit-backdrop-filter:non
 <script src="/leaflet.js"></script>
 <script src="/trip.js"></script>
 <script src="/more.js"></script>
+<script src="/fill.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -359,6 +377,8 @@ const FIELDS={
   reminders:[['title','Co'],['due_date','Termin','d'],['due_odo','Lub przy przebiegu (km)','n']]
 };
 function form(kind,row){
+  if(kind==='fills')return fillForm(row);
+  $('#dlg').className='';
   const v=row||(kind==='fills'?{date:now(),full:1,tank:1}:kind==='costs'?{date:now().slice(0,10),category:'Serwis'}:kind==='vehicles'?{fuel1:'Pb95'}:{});
   if(kind==='fills'&&v.liters)v.price=+(v.total/v.liters).toFixed(3);
   const lastPrice=t=>{const x=analyze(mine('fills')).filter(x=>x.tank===t).at(-1);return x&&x.total?+(x.total/x.liters).toFixed(3):''};
