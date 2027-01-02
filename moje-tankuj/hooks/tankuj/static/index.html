@@ -16,6 +16,8 @@
 .av{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 6px;border-radius:50%;color:#fff;font-size:30px;font-weight:700;background:var(--hero)}
 .dots{height:20px;font-size:28px;letter-spacing:10px;line-height:20px;margin-bottom:8px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 22px;justify-items:center;margin-top:8px}.pad button{width:68px;height:68px;border-radius:50%;background:var(--card);color:var(--fg);font-size:28px}.pad button.t{background:none;font-size:15px;color:var(--acc)}
+.steps{margin:0 0 22px;padding:14px 16px 14px 38px;background:var(--card);border-radius:18px}.steps li{padding:5px 0 5px 4px}.steps li::marker{color:var(--acc);font-weight:700}.card p{margin:0 0 10px}
+#promoList .txt small{white-space:normal}
 @media(max-height:660px){#map{height:240px}.box h2{margin-bottom:8px}.box .av{width:48px;height:48px;font-size:20px}.pad{gap:6px 22px}.pad button{width:54px;height:54px;font-size:24px}}
 @media(max-height:449px){#lock .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:560px;align-items:center}.pad button{width:46px;height:46px;font-size:20px}}
 </style></head><body><div id="app">
@@ -29,6 +31,7 @@
 <script src="/trip.js"></script>
 <script src="/more.js"></script>
 <script src="/fill.js"></script>
+<script src="/promo.js"></script>
 <script>
 let S,tab='fills',car=+(localStorage.getItem('car')||0);
 
@@ -143,6 +146,7 @@ function render(){
   const reminders=mine('reminders').map(r=>({r,...due(r)})).sort((a,b)=>a.days-b.days);
   let h='';
   if(tab==='fills'){
+    if(sub.fills==='promo'){fab('fills','Tankowanie');return promoView(V)}
     h=reminders.filter(x=>x.soon).map(x=>`<button class="alert" data-tab="reminders">${badge(ICONS.reminders,'red')}<span><b>${esc(x.r.title)}</b><small>${x.txt}</small></span></button>`).join('');
     h=T.f.length?'<div class="cols"><div>'+h+hero(T)+'</div><div>'+byMonth(T.f.slice().reverse(),'total',f=>{
       const c=f.cons?`<span class="pill">${nf(f.cons)} l/100</span>`:f.est?`<span class="pill est">≈ ${nf(f.est)} l/100</span>`:`${zl(f.total/f.liters)}/l`;
@@ -150,7 +154,7 @@ function render(){
         esc(f.station||fuelName(f.tank)),`${day(f.date)} · ${nf(f.odo,0)} km<br>${nf(f.liters)} l${f.full?'':' · częściowe'}`,zl(f.total),c)})
 +'</div></div>'
       :h+empty(ICONS.fills,'Brak tankowań','Dodaj pierwsze. Wystarczy przebieg, litry i kwota.');
-    h+=fab('fills','Tankowanie');
+    h=seg('fills',[['log','Dziennik'],['promo','Promocje']])+h+fab('fills','Tankowanie');
   }else if(tab==='costs'){
     h=sub.costs==='service'?serviceView():costs.length?'<div class="cols">'+byMonth(costs.sort((a,b)=>b.date.localeCompare(a.date)),'amount',c=>{const [g,col]=cat(c.category);
       return row('costs',c.id,badge(GLYPH[g],col),esc(c.title||c.category),`${day(c.date)} · ${esc(c.category)}`,zl(c.amount),c.odo?nf(c.odo,0)+' km':'')})+'</div>'

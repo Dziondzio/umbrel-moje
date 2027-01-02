@@ -33,6 +33,7 @@ wklej token, napisz do bota cokolwiek i kliknij „Napisz do bota, potem kliknij
 
 ## Tankuj
 - Import z Fuelio: w Fuelio eksport CSV (km i litry), potem Opcje → „Importuj z Fuelio”.
+- Promocje (Tankowania → „Promocje”): lista jest w `moje-tankuj/hooks/tankuj/promocje.json`. Aplikacja pobiera ją z tego repozytorium co 12 godzin, więc po zmianie pliku na `main` nie trzeba podnosić wersji. Ustaw w nim nową datę `updated` i uruchom `python testy/promo.py`. Oferty po terminie znikają same.
 - Zapomniany PIN: w folderze danych aplikacji utwórz pusty plik `data/reset-pin` i zrestartuj aplikację. Usunie to profile, auta i historia zostają.
 
 ## Kopie
@@ -41,7 +42,7 @@ Opcje → „Pełna kopia” pobiera .zip (bez tokenów powiadomień), „Przywr
 
 ## Zmiany w kodzie
 - Wspólny wygląd i rdzeń serwera są w `wspolne/`. Po zmianie uruchom `python wspolne/kopiuj.py`.
-- Testy: `python testy/sejf.py`, `python testy/lowca.py`, `node testy/paragon.js`.
+- Testy: `python testy/promo.py`, `python testy/sejf.py`, `python testy/lowca.py`, `node testy/paragon.js`.
 - Kod aplikacji musi zostać w `hooks/`, bo przy aktualizacji umbrelOS kopiuje tylko wybrane pliki i foldery.
 - Po zmianie podbij `version` w `umbrel-app.yml`, inaczej umbrelOS nie pokaże aktualizacji.
 

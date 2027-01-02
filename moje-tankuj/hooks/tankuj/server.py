@@ -5,7 +5,7 @@ from datetime import datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
 
-import auth, extras
+import auth, extras, promo
 
 DATA = os.environ.get("DATA_DIR", "./data")
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -236,6 +236,8 @@ class Handler(BaseHTTPRequestHandler):
                 if me and me["admin"]:
                     data["admin"] = auth.overview()
                 return self.send(200, data)
+            if path == "/api/promo":
+                return self.send(200, promo.current())
             m = re.fullmatch(r"/photo/(\d+)", path)
             if m:
                 if me and not any(x["id"] == int(m[1]) for x in auth.visible(me, {**state(), "photos": extras.photos()})["photos"]):
@@ -263,6 +265,7 @@ class Handler(BaseHTTPRequestHandler):
                      "/ui.js": ("ui.js", "text/javascript; charset=utf-8"),
                      "/more.js": ("more.js", "text/javascript; charset=utf-8"),
                      "/fill.js": ("fill.js", "text/javascript; charset=utf-8"),
+                     "/promo.js": ("promo.js", "text/javascript; charset=utf-8"),
                      "/trip.js": ("trip.js", "text/javascript; charset=utf-8"),
                      "/leaflet.js": ("leaflet.js", "text/javascript; charset=utf-8"),
                      "/leaflet.css": ("leaflet.css", "text/css; charset=utf-8")}
@@ -375,6 +378,8 @@ if __name__ == "__main__":
     auth.core = sys.modules[__name__]
     auth.init()
     threading.Thread(target=extras.worker, daemon=True).start()
+    promo.core = sys.modules[__name__]
+    threading.Thread(target=promo.worker, daemon=True).start()
     port = int(os.environ.get("PORT", 8000))
     print(f"Tankuj działa na porcie {port}")
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()

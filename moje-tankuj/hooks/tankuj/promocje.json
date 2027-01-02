@@ -1,0 +1,71 @@
+{
+  "updated": "2027-01-02",
+  "offers": [
+    {
+      "id": "bp-35", "chain": "BP", "color": "green", "how": "kupon w BPme", "until": "2027-01-06", "limit": 50, "need": "",
+      "tiers": [{"gr": 35, "fuels": ["Pb95", "ON"], "buy": ""}],
+      "steps": ["Zainstaluj aplikację BPme i zaloguj się", "Aktywuj kupon 35 gr/l, zanim zapłacisz", "Pokaż aplikację przy kasie"],
+      "notes": "Nowy kupon w każdy czwartek, jeden na tydzień. Nie dotyczy paliw Ultimate, LPG ani płatności kartą flotową.",
+      "src": "https://www.bp.com/pl_pl/poland/home/produkty_uslugi/promocje.html"
+    },
+    {
+      "id": "circlek-35", "chain": "Circle K", "color": "red", "how": "kupon w aplikacji Circle K", "until": "2027-01-17", "limit": 50, "need": "",
+      "tiers": [{"gr": 35, "fuels": ["Pb95", "ON"], "buy": ""}],
+      "steps": ["Zainstaluj aplikację Circle K i dołącz do programu extra", "Wejdź w „Moje nagrody” i aktywuj kupon 35 gr/l", "Powiedz o kuponie i pokaż aplikację, zanim zapłacisz"],
+      "notes": "Nowy kupon w poniedziałki 4 i 11 stycznia, każdy ważny 7 dni. Tylko miles 95 i miles diesel. Nie łączy się z innymi rabatami.",
+      "src": "https://www.dlahandlu.pl/zakupy/70-zl-oszczednosci-na-paliwie-swiateczna-promocja-na-stacjach,179862.html"
+    },
+    {
+      "id": "orlen-swieta", "chain": "Orlen", "color": "red", "how": "kupon w ORLEN VITAY", "until": "2027-01-06", "limit": 50, "need": "",
+      "tiers": [
+        {"gr": 20, "fuels": ["Pb95", "Pb98", "ON"], "buy": ""},
+        {"gr": 35, "fuels": ["Pb95", "Pb98", "ON"], "buy": "zakupy w sklepie za min. 5 zł"}
+      ],
+      "steps": ["Zainstaluj aplikację ORLEN VITAY", "Aktywuj kupon rabatowy", "Zeskanuj kartę VITAY z aplikacji przy kasie"],
+      "notes": "Najwyżej 3 tankowania w całej promocji. EFECTA i VERVA, bez LPG.",
+      "src": "https://www.orlen.pl/pl/o-firmie/media/komunikaty-prasowe/biezace/2026/Grudzien_2026/tankuj-i-laduj-taniej-na-orlenie-nawet-35-groszy-rabatu-na-litrze-paliwa"
+    },
+    {
+      "id": "mol-tmobile", "chain": "MOL", "color": "green", "how": "kod z Mój T-Mobile", "until": "2027-02-02", "limit": 100, "need": "tmobile",
+      "tiers": [{"gr": 32, "fuels": ["Pb95", "ON"], "buy": ""}, {"gr": 11, "fuels": ["LPG"], "buy": ""}],
+      "steps": ["Otwórz Magenta Moments w aplikacji Mój T-Mobile", "Odblokuj kod za 100 Serc", "Pokaż kod, zanim zapłacisz"],
+      "notes": "Raz w tygodniu. Tylko na stacjach MOL z listy w aplikacji.",
+      "src": "https://telix.pl/operatorzy/t-mobile/2026/12/ruszaj-na-swieta-taniej-dzieki-ofercie-t-mobile-i-mol-w-magenta-moments/"
+    },
+    {
+      "id": "moya-kawa", "chain": "MOYA", "color": "orange", "how": "kupon w Super MOYA", "until": "", "limit": 25, "need": "",
+      "tiers": [{"gr": 25, "fuels": ["Pb95", "Pb98", "ON"], "buy": "duża kawa lub duży hot dog"}],
+      "steps": ["Aktywuj kupon w aplikacji Super MOYA", "Weź dużą kawę, dużego hot doga albo hot doga premium", "Zeskanuj aplikację przy kasie, zanim zapłacisz"],
+      "notes": "Do odwołania, na stacjach wskazanych w regulaminie. Bez LPG. Opłaca się, gdy i tak kupujesz kawę.",
+      "src": "https://moyastacja.pl/aktualnosci/duza-kawa-lub-duzy-hot-dog-i-25-gr-l-rabatu-na-paliwo-na-stacjach-moya.html"
+    },
+    {
+      "id": "circlek-extra", "chain": "Circle K", "color": "red", "how": "stały rabat extra", "until": "", "limit": 0, "need": "",
+      "tiers": [{"gr": 2, "fuels": ["Pb95", "ON", "LPG"], "buy": ""}, {"gr": 4, "fuels": ["Pb98"], "buy": ""}],
+      "steps": ["Dołącz do Circle K extra w aplikacji", "Zeskanuj kod przy każdym tankowaniu"],
+      "notes": "To poziom na start. Od 5 wizyt w 90 dni rabat rośnie o 2 gr, od 15 wizyt o 4 gr. Nie łączy się z kuponem.",
+      "src": "https://www.circlek.pl/extra"
+    },
+    {
+      "id": "orlen-kdr", "chain": "Orlen", "color": "red", "how": "Karta Dużej Rodziny", "until": "", "limit": 0, "need": "kdr",
+      "tiers": [{"gr": 8, "fuels": ["Pb95", "ON", "LPG"], "buy": ""}, {"gr": 10, "fuels": ["Pb98"], "buy": ""}],
+      "steps": ["Pokaż kartę albo mObywatel, zanim zapłacisz"],
+      "notes": "VERVA ma 10 gr/l. Kartę dostaną też rodzice, których troje dzieci jest już dorosłych.",
+      "src": "https://gs24.pl/seniorzy-moga-taniej-tankowac-na-stacjach-paliw-wystarczy-jedna-karta-2-01-2027/ar/c1p2-29570239"
+    },
+    {
+      "id": "circlek-kdr", "chain": "Circle K", "color": "red", "how": "Karta Dużej Rodziny", "until": "", "limit": 0, "need": "kdr",
+      "tiers": [{"gr": 8, "fuels": ["Pb95", "ON", "LPG"], "buy": ""}, {"gr": 15, "fuels": ["Pb98"], "buy": ""}],
+      "steps": ["Powiedz o karcie i pokaż ją, zanim zapłacisz"],
+      "notes": "Na stacjach Circle K Express rabat to 5 i 10 gr/l. Nie łączy się z extra ani innymi promocjami.",
+      "src": "https://www.circlek.pl/kdr"
+    },
+    {
+      "id": "shell-kdr", "chain": "Shell", "color": "yellow", "how": "Karta Dużej Rodziny", "until": "", "limit": 0, "need": "kdr",
+      "tiers": [{"gr": 8, "fuels": ["Pb95", "ON"], "buy": ""}, {"gr": 3, "fuels": ["LPG"], "buy": ""}],
+      "steps": ["Pokaż kartę albo mObywatel, zanim zapłacisz"],
+      "notes": "Dotyczy FuelSave 95 i FuelSave Diesel. Nie łączy się z innymi promocjami Shell.",
+      "src": "https://gs24.pl/seniorzy-moga-taniej-tankowac-na-stacjach-paliw-wystarczy-jedna-karta-2-01-2027/ar/c1p2-29570239"
+    }
+  ]
+}

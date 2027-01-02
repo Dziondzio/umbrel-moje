@@ -1,5 +1,5 @@
 /* Kto mi wisi, ulubione trasy, książka serwisowa, profile. */
-const sub={trip:'calc',costs:'all'};
+const sub={trip:'calc',costs:'all',fills:'log'};
 const seg=(k,items)=>`<div class="seg">${items.map(([v,l])=>`<button data-seg="${k}:${v}" class="${sub[k]===v?'on':''}">${l}</button>`).join('')}</div>`;
 
 function debtsView(V){
