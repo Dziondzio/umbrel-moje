@@ -222,7 +222,10 @@ class Handler(BaseHTTPRequestHandler):
             files = {"/": ("index.html", "text/html; charset=utf-8"),
                      "/manifest.json": ("manifest.json", "application/manifest+json"),
                      "/icon.svg": ("icon.svg", "image/svg+xml"),
-                     "/icon.png": ("icon.png", "image/png")}
+                     "/icon.png": ("icon.png", "image/png"),
+                     "/trip.js": ("trip.js", "text/javascript; charset=utf-8"),
+                     "/leaflet.js": ("leaflet.js", "text/javascript; charset=utf-8"),
+                     "/leaflet.css": ("leaflet.css", "text/css; charset=utf-8")}
             if path in files:
                 name, ctype = files[path]
                 with open(os.path.join(STATIC, name), "rb") as f:

@@ -5,7 +5,8 @@
 <meta name="apple-mobile-web-app-title" content="Tankuj"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="/icon.png">
-<title>Tankuj</title><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
+<title>Tankuj</title><link rel="stylesheet" href="/leaflet.css">
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg">
 <style>
 :root{color-scheme:light dark;--bg:#f2f2f7;--card:#fff;--fg:#000;--mut:#6c6c70;--line:#c6c6c8;--acc:#007aff;--bad:#ff3b30;--bar:rgba(249,249,249,.86);--fill:#e4e4e9;--on:#34c759}
 @media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#fff;--mut:#98989f;--line:#38383a;--acc:#0a84ff;--bad:#ff453a;--bar:rgba(22,22,22,.86);--fill:#2c2c2e;--on:#30d158}}
@@ -20,7 +21,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;mi
 h1{font-size:34px;letter-spacing:-.02em;margin:4px 0 14px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bar);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:.5px solid var(--line);padding:6px 4px calc(env(safe-area-inset-bottom) + 4px);z-index:2}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500;color:var(--mut)}
-nav button.on{color:var(--acc)}nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--acc)}nav button{min-height:36px;justify-content:center}nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .card{background:var(--card)}
 .grid{display:grid;grid-template-columns:1fr 1fr}.bad{color:var(--bad)}a{text-decoration:none}
 .btns{display:flex;gap:8px}.btns button{flex:1;background:var(--card);border-radius:12px;padding:12px 6px;font-size:15px}
@@ -88,12 +89,47 @@ small{display:block;font-size:13px;color:var(--mut)}
 .cta{width:100%;background:var(--acc);color:#fff;font-weight:600;border-radius:16px;padding:15px}
 .empty{text-align:center;padding:48px 24px}.empty .badge{width:72px;height:72px;border-radius:22px;margin:0 auto 16px}.empty .badge .ic{width:38px;height:38px}.empty b{font-size:20px}.empty p{color:var(--mut);margin:8px 0}
 button:focus-visible,.row:focus-visible,.remind:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.hero.ride{background:radial-gradient(120% 90% at 100% 0,#a8e063 0,transparent 55%),linear-gradient(145deg,#0f9b6c,#0a5c8f);box-shadow:0 14px 30px -12px rgba(15,130,110,.6)}
+.mapbox{margin-bottom:22px}#map{height:320px;border-radius:18px;z-index:0}
+.search{display:flex;gap:8px;margin-bottom:10px}.search input{flex:1;min-width:0;background:var(--card);border-radius:12px;padding:11px 14px}.search button{font-weight:600;padding:0 8px}
+.hint{font-size:13px;color:var(--mut);margin:8px 6px 12px;text-align:center}
+.preview{display:block;width:100%;border-radius:18px}
+.btn{flex:1;text-align:center;background:var(--card);border-radius:12px;padding:12px 6px;font-size:15px}
+.wide{color:var(--acc)}.wide.bad{color:var(--bad)}
+.cols>div,.cols>section{min-width:0}
+main{padding-left:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));padding-right:max(16px,env(safe-area-inset-left),env(safe-area-inset-right))}
+/* rozłożony iPhone Duo: dwie równe kolumny, zgięcie wypada w przerwie między nimi */
+@media(min-width:600px) and (min-height:450px){
+  main{max-width:1000px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:32px;align-items:start}
+  nav{justify-content:center}nav button{max-width:110px}
+  dialog{left:calc(50% + 8px);right:8px;width:auto;max-width:none;margin:0}
+  .fab{right:max(16px,calc(50% - 484px))}
+  #map{height:300px}
+}
+/* złożony: mało miejsca w pionie */
+@media(max-width:420px) and (max-height:650px){
+  h1{font-size:28px;margin:4px 0 10px}.hero{padding:14px;border-radius:20px;margin-bottom:16px}.num{font-size:40px}
+  .spark{max-height:44px}.trio{margin-top:8px;gap:6px}.trio>div{padding:7px 8px}#map{height:240px}
+}
+@media(max-height:449px){
+  h1{font-size:24px;margin:2px 0 8px}main{padding-bottom:130px}
+  nav{padding-top:3px}nav button{font-size:0;gap:0}nav svg{width:24px;height:24px}
+  .fab{bottom:calc(env(safe-area-inset-bottom) + 44px);padding:10px 16px}
+  dialog{max-height:100dvh}#map{height:220px}
+}
+@media(max-height:449px) and (min-width:600px){
+  main{max-width:1000px}.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:24px;align-items:start}
+  .spark{display:none}.hero{padding:12px 14px;margin-bottom:12px}.num{font-size:34px}.trio>div{padding:6px 8px}
+}
 </style></head><body><main>
-<header><select id="car" aria-label="Auto"></select><button id="addCar">Dodaj auto</button></header>
+<header><select id="car" aria-label="Auto"></select><button data-tab="data">Opcje</button></header>
 <h1 id="title"></h1>
 <nav id="nav"></nav><div id="view"></div>
 <input type="file" id="file" accept=".csv,text/csv" hidden>
 </main><dialog id="dlg"></dialog>
+<script src="/leaflet.js"></script>
+<script src="/trip.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -164,12 +200,13 @@ const due=r=>{
 };
 
 const ICONS={
+  trip:'<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>',
   fills:'<path d="M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16M3 21h13M5 10h9M14 8h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
   costs:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
   stats:'<path d="M5 20v-7M12 20V4M19 20v-11"/>',
   reminders:'<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>',
   data:'<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.8"/>'};
-const TABS={fills:'Tankowania',costs:'Koszty',stats:'Statystyki',reminders:'Terminy',data:'Więcej'};
+const TABS={fills:'Tankowania',costs:'Koszty',trip:'Przejazd',stats:'Statystyki',reminders:'Terminy',data:'Opcje'};
 const svg=(d,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24">${d}</svg>`;
 const badge=(icon,color)=>`<span class="badge ${color}">${svg(icon)}</span>`;
 const GLYPH={
@@ -190,7 +227,7 @@ const row=(kind,id,icon,a,b,c,d)=>`<div class="row" role="button" tabindex="0" d
 const byMonth=(items,amount,draw)=>{
   const m={};for(const x of items)(m[x.date.slice(0,7)]??=[]).push(x);
   return Object.entries(m).sort((a,b)=>b[0].localeCompare(a[0])).map(([k,v])=>
-    `<div class="sec"><span>${monthName(k)}</span><span>${zl(sum(v,amount))}</span></div><div class="list">${v.map(draw).join('')}</div>`).join('');
+    `<section><div class="sec"><span>${monthName(k)}</span><span>${zl(sum(v,amount))}</span></div><div class="list">${v.map(draw).join('')}</div></section>`).join('');
 };
 const empty=(icon,title,text)=>`<div class="empty">${badge(icon,'blue')}<b>${title}</b><p>${text}</p></div>`;
 const fab=(kind,label)=>`<button class="fab" data-new="${kind}"><span>+</span>${label}</button>`;
@@ -230,27 +267,30 @@ function hero(T){
 let shown='';
 function render(){
   $('#car').innerHTML=S.vehicles.map(v=>`<option value="${v.id}" ${v.id===car?'selected':''}>${esc(v.name)}${v.plate?' · '+esc(v.plate):''}</option>`).join('');
-  $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${svg(ICONS[k])}${v}</button>`).join('');
+  $('#nav').innerHTML=Object.entries(TABS).filter(([k])=>k!=='data').map(([k,v])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${svg(ICONS[k])}${v}</button>`).join('');
   const V=$('#view');
   $('#title').textContent=car?TABS[tab]:'Tankuj';
   V.className=shown===tab?'':'enter';shown=tab;
-  if(!car){V.innerHTML=empty(GLYPH.car,'Witaj w Tankuj','Dodaj auto przyciskiem u góry albo przenieś historię z Fuelio.')+`<button class="cta" id="imp">Importuj z Fuelio</button>`;return}
+  if(!car){V.innerHTML=empty(GLYPH.car,'Witaj w Tankuj','Dodaj auto albo przenieś historię z Fuelio.')+`<button class="cta" id="addCar" style="margin-bottom:12px">Dodaj auto</button><button class="wide" id="imp">Importuj z Fuelio</button>`;return}
   const T=totals(),costs=mine('costs');
   const reminders=mine('reminders').map(r=>({r,...due(r)})).sort((a,b)=>a.days-b.days);
   let h='';
   if(tab==='fills'){
     h=reminders.filter(x=>x.soon).map(x=>`<button class="alert" data-tab="reminders">${badge(ICONS.reminders,'red')}<span><b>${esc(x.r.title)}</b><small>${x.txt}</small></span></button>`).join('');
-    h+=T.f.length?hero(T)+byMonth(T.f.slice().reverse(),'total',f=>{
+    h=T.f.length?'<div class="cols"><div>'+h+hero(T)+'</div><div>'+byMonth(T.f.slice().reverse(),'total',f=>{
       const c=f.cons?`<span class="pill">${nf(f.cons)} l/100</span>`:f.est?`<span class="pill est">≈ ${nf(f.est)} l/100</span>`:`${zl(f.total/f.liters)}/l`;
       return row('fills',f.id,badge(ICONS.fills,f.tank===2?'green':f.full?'blue':'orange'),
         esc(f.station||fuelName(f.tank)),`${day(f.date)} · ${nf(f.odo,0)} km<br>${nf(f.liters)} l${f.full?'':' · częściowe'}`,zl(f.total),c)})
-      :empty(ICONS.fills,'Brak tankowań','Dodaj pierwsze. Wystarczy przebieg, litry i kwota.');
++'</div></div>'
+      :h+empty(ICONS.fills,'Brak tankowań','Dodaj pierwsze. Wystarczy przebieg, litry i kwota.');
     h+=fab('fills','Tankowanie');
   }else if(tab==='costs'){
-    h=costs.length?byMonth(costs.sort((a,b)=>b.date.localeCompare(a.date)),'amount',c=>{const [g,col]=cat(c.category);
-      return row('costs',c.id,badge(GLYPH[g],col),esc(c.title||c.category),`${day(c.date)} · ${esc(c.category)}`,zl(c.amount),c.odo?nf(c.odo,0)+' km':'')})
+    h=costs.length?'<div class="cols">'+byMonth(costs.sort((a,b)=>b.date.localeCompare(a.date)),'amount',c=>{const [g,col]=cat(c.category);
+      return row('costs',c.id,badge(GLYPH[g],col),esc(c.title||c.category),`${day(c.date)} · ${esc(c.category)}`,zl(c.amount),c.odo?nf(c.odo,0)+' km':'')})+'</div>'
       :empty(GLYPH.coin,'Brak kosztów','Serwis, myjnia, parking, ubezpieczenie.');
     h+=fab('costs','Koszt');
+  }else if(tab==='trip'){
+    return tripView(V);
   }else if(tab==='stats'){
     const tile=(icon,color,label,val)=>`<div class="tile">${badge(icon,color)}<b>${val}</b><small>${label}</small></div>`;
     const months={};
@@ -258,35 +298,37 @@ function render(){
     for(const x of costs)months[x.date.slice(0,7)]=(months[x.date.slice(0,7)]||0)+x.amount;
     const cats={};for(const c of costs)cats[c.category]=(cats[c.category]||0)+c.amount;
     const parts=[['Paliwo',T.fuel,'blue'],...Object.entries(cats).map(([n,v])=>[n,v,cat(n)[1]])].filter(p=>p[1]>0);
-    h=`<section class="hero alt"><small>Wszystkie wydatki</small><div class="num">${nf(T.fuel+T.other)}<span>zł</span></div>
+    h=`<div class="cols"><div><section class="hero alt"><small>Wszystkie wydatki</small><div class="num">${nf(T.fuel+T.other)}<span>zł</span></div>
       <div class="trio"><div><b>${nf(T.dist,0)} km</b><small>przejechane</small></div><div><b>${T.dist?zl((T.fuel+T.other)/T.dist):'–'}</b><small>za 1 km</small></div></div></section>
       <div class="grid">`+Object.entries(T.tanks).map(([t,v])=>tile(GLYPH.drop,+t===2?'green':'teal',`spalanie ${esc(fuelName(+t))}, l/100`,v.d?nf(v.l/v.d*100):T.avg[t]?'≈ '+nf(T.avg[t]):'–')).join('')
       +tile(ICONS.fills,'blue','paliwo na 100 km',T.per100==null?'–':zl(T.per100))+tile(ICONS.fills,'indigo','paliwo razem',zl(T.fuel))+tile(GLYPH.wrench,'orange','inne koszty',zl(T.other))+'</div>'
       +(vehicle().fuel2?'<p class="note">Przy dwóch paliwach l/100 km jest orientacyjne. Patrz na koszt paliwa na 100 km.</p>':'')
+      +'</div><div>'
       +(Object.keys(months).length?`<div class="sec"><span>Wydatki miesięczne</span></div><div class="card">${bars(Object.entries(months).sort().slice(-12).map(([m,v])=>[m.slice(5,7)+'.'+m.slice(2,4),v]))}</div>`:'')
       +(parts.length?`<div class="sec"><span>Na co idą pieniądze</span></div><div class="card">${donut(parts)}</div>`:'')
-      +[1,2].map(t=>{const s=T.f.filter(x=>x.tank===t&&x.cons).slice(-12).map(x=>x.cons);return s.length>1?`<div class="sec"><span>Spalanie ${esc(fuelName(t))}</span><span>${nf(Math.min(...s),1)}–${nf(Math.max(...s),1)} l/100</span></div><div class="card chart">${line(s)}</div>`:''}).join('');
+      +[1,2].map(t=>{const s=T.f.filter(x=>x.tank===t&&x.cons).slice(-12).map(x=>x.cons);return s.length>1?`<div class="sec"><span>Spalanie ${esc(fuelName(t))}</span><span>${nf(Math.min(...s),1)}–${nf(Math.max(...s),1)} l/100</span></div><div class="card chart">${line(s)}</div>`:''}).join('')+'</div></div>';
   }else if(tab==='reminders'){
-    h=reminders.length?reminders.map(x=>{
+    h=reminders.length?'<div class="cols">'+reminders.map(x=>{
       const left=x.r.due_date?x.days:Math.round(x.r.due_odo-T.maxOdo),frac=Math.max(0,Math.min(1,left/(x.r.due_date?365:15000)));
       return`<div class="remind ${x.soon?'soon':''}" role="button" tabindex="0" data-kind="reminders" data-id="${x.r.id}">
         <div class="ring"><svg viewBox="0 0 42 42"><circle r="18" cx="21" cy="21"/><circle r="18" cx="21" cy="21" pathLength="100" stroke-dasharray="${frac*100} 100"/></svg><b>${Math.abs(left)>999?nf(left/1000,0)+'k':left}</b><small>${x.r.due_date?'dni':'km'}</small></div>
-        <div class="txt"><b>${esc(x.r.title)}</b><small>${[x.r.due_date&&new Date(x.r.due_date+'T12:00').toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'}),x.r.due_odo&&nf(x.r.due_odo,0)+' km'].filter(Boolean).join(' · ')}</small><small class="state">${x.txt}</small></div></div>`}).join('')
+        <div class="txt"><b>${esc(x.r.title)}</b><small>${[x.r.due_date&&new Date(x.r.due_date+'T12:00').toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'}),x.r.due_odo&&nf(x.r.due_odo,0)+' km'].filter(Boolean).join(' · ')}</small><small class="state">${x.txt}</small></div></div>`}).join('')+'</div>'
       :empty(ICONS.reminders,'Brak terminów','Dodaj OC, przegląd albo wymianę oleju.');
     h+=fab('reminders','Termin');
   }else{
     const v=vehicle();
-    h=`<div class="list"><div class="row" role="button" tabindex="0" data-kind="vehicles" data-id="${car}">${badge(GLYPH.car,'blue')}<div class="txt"><b>${esc(v.name)}</b><small>${esc([v.plate,v.fuel1,v.fuel2].filter(Boolean).join(' · '))}</small></div></div></div>
-    <div class="sec"><span>Dane</span></div><div class="list">
+    h=`<div class="cols"><div><div class="list"><div class="row" role="button" tabindex="0" data-kind="vehicles" data-id="${car}">${badge(GLYPH.car,'blue')}<div class="txt"><b>${esc(v.name)}</b><small>${esc([v.plate,v.fuel1,v.fuel2].filter(Boolean).join(' · '))}</small></div></div>
+    <div class="row" role="button" tabindex="0" id="addCar">${badge(GLYPH.car,'indigo')}<div class="txt"><b>Dodaj kolejne auto</b></div></div></div>
+    </div><div><div class="sec"><span>Dane</span></div><div class="list">
     <div class="row" role="button" tabindex="0" id="imp">${badge(GLYPH.down,'green')}<div class="txt"><b>Importuj z Fuelio</b><small>plik CSV, do tego auta</small></div></div>
-    <a class="row" href="/api/export/${car}">${badge(GLYPH.up,'orange')}<div class="txt"><b>Pobierz kopię</b><small>tankowania i koszty, bez terminów</small></div></a></div>`;
+    <a class="row" href="/api/export/${car}">${badge(GLYPH.up,'orange')}<div class="txt"><b>Pobierz kopię</b><small>tankowania i koszty, bez terminów</small></div></a></div></div></div>`;
   }
   V.innerHTML=h;
 }
 
 const FIELDS={
   vehicles:[['name','Nazwa'],['plate','Rejestracja'],['fuel1','Paliwo (np. Pb95, ON)'],['fuel2','Drugie paliwo (np. LPG), opcjonalnie']],
-  fills:[['date','Data i godzina'],['odo','Przebieg (km)','n'],['tank','Paliwo','tank'],['liters','Litry','n'],['price','Cena za litr','n'],['total','Kwota (zł)','n'],['full','Do pełna','c'],['missed','Pominąłem poprzednie tankowanie','c'],['station','Stacja'],['notes','Notatka']],
+  fills:[['date','Data'],['odo','Przebieg (km)','n'],['tank','Paliwo','tank'],['liters','Litry','n'],['price','Cena za litr','n'],['total','Kwota (zł)','n'],['full','Do pełna','c'],['missed','Pominąłem poprzednie tankowanie','c'],['station','Stacja'],['notes','Notatka']],
   costs:[['date','Data'],['title','Nazwa'],['category','Kategoria','cat'],['amount','Kwota (zł)','n'],['odo','Przebieg (km)','n'],['notes','Notatka']],
   reminders:[['title','Co'],['due_date','Termin','d'],['due_odo','Lub przy przebiegu (km)','n']]
 };
