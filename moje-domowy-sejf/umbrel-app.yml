@@ -5,12 +5,12 @@ name: Domowy sejf
 version: "0.1.0"
 tagline: Gwarancje, paragony i terminy
 description: Paragony, gwarancje i domowe terminy z przypomnieniami przez ntfy.
-developer: dziondzio
-website: https://github.com/dziondzio/twoje-repo
-repo: https://github.com/dziondzio/twoje-repo
-support: https://github.com/dziondzio/twoje-repo/issues
-submitter: dziondzio
-submission: https://github.com/dziondzio/twoje-repo
+developer: Dziondzio
+website: https://github.com/Dziondzio/umbrel-moje
+repo: https://github.com/Dziondzio/umbrel-moje
+support: https://github.com/Dziondzio/umbrel-moje/issues
+submitter: Dziondzio
+submission: https://github.com/Dziondzio/umbrel-moje
 dependencies: []
 port: 8766
 gallery: []
