@@ -19,8 +19,9 @@ function calc(){
 const field=(k,label,hint,mode='decimal')=>`<label>${label}<input data-t="${k}" value="${esc(trip[k])}" placeholder="${hint}" inputmode="${mode}" autocomplete="off"></label>`;
 
 function tripView(V){
+  if(sub.trip==='debts')return debtsView(V);
   if(trip.car!==car){Object.assign(trip,{car,tank:1});tripDefaults()}
-  V.innerHTML=`<div class="cols"><div><section class="hero ride" id="sum"></section>
+  V.innerHTML=seg('trip',[['calc','Kalkulator'],['debts','Kto mi wisi']])+`<div class="cols"><div>${favChips()}<section class="hero ride" id="sum"></section>
   <div class="sec"><span>Trasa</span></div><div class="group">
     ${field('from','Skąd','opcjonalnie','text')}${field('to','Dokąd','opcjonalnie','text')}${field('km','Kilometry w jedną stronę','km')}
     <label class="check">W obie strony<input type="checkbox" data-t="round" ${trip.round?'checked':''}></label></div>
@@ -30,7 +31,8 @@ function tripView(V){
     ${vehicle().fuel2?`<label>Paliwo<select data-t="tank"><option value="1">${esc(fuelName(1))}</option><option value="2" ${trip.tank===2?'selected':''}>${esc(fuelName(2))}</option></select></label>`:''}
     ${field('cons','Spalanie l/100 km','wpisz')}${field('price','Cena za litr','zł')}${field('extra','Parking, opłaty','zł')}${field('people','Na ile osób dzielimy','1','numeric')}
     <label>Mój numer do BLIK<input id="blik" value="${esc(store.get('blik'))}" placeholder="opcjonalnie" inputmode="tel"></label></div>
-  <button class="cta" id="send">Wyślij kumplowi</button></div></div>`;
+  <button class="cta" id="send">Wyślij kumplowi</button>
+  <button class="wide" id="saveRide" style="margin-top:12px">Zapisz: kto mi wisi</button><button class="wide" id="saveRoute">⭐ Zapisz jako ulubioną trasę</button></div></div>`;
   if(mapBox){$('#mapSlot').append(mapBox);setTimeout(()=>map.invalidateSize(),50)}
   tripSum();
 }

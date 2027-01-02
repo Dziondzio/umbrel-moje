@@ -1,9 +1,11 @@
 """Tankuj: dziennik tankowań. Tylko biblioteka standardowa Pythona."""
-import csv, io, json, os, re, sqlite3
+import csv, io, json, os, re, sqlite3, sys, threading
 from contextlib import closing
 from datetime import datetime
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
+
+import extras
 
 DATA = os.environ.get("DATA_DIR", "./data")
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -15,6 +17,10 @@ TABLES = {
               "full": int, "missed": int, "tank": int, "station": str, "notes": str},
     "costs": {"vehicle_id": int, "date": str, "odo": float, "category": str, "title": str,
               "amount": float, "notes": str},
+    "rides": {"vehicle_id": int, "date": str, "person": str, "title": str, "km": float,
+              "amount": float, "paid": int},
+    "routes": {"vehicle_id": int, "name": str, "start": str, "dest": str, "km": float,
+               "round": int, "extra": float, "people": int},
     "reminders": {"vehicle_id": int, "title": str, "due_date": str, "due_odo": float},
 }
 
@@ -67,6 +73,10 @@ def clean(table, body):
         datetime.strptime(out["date"][:10], "%Y-%m-%d")
     if table == "vehicles" and not out["name"]:
         raise ValueError("Podaj nazwę auta")
+    if table == "rides" and not (out["person"] and out["amount"] > 0):
+        raise ValueError("Podaj imię i kwotę")
+    if table == "routes" and not (out["name"] and out["km"] > 0):
+        raise ValueError("Podaj nazwę i kilometry")
     if table == "fills":
         out["tank"] = 2 if out["tank"] == 2 else 1
         if out["liters"] <= 0:
@@ -214,7 +224,17 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             if path == "/api/state":
-                return self.send(200, state())
+                return self.send(200, {**state(), "photos": extras.photos(), "settings": extras.public_settings()})
+            m = re.fullmatch(r"/photo/(\d+)", path)
+            if m:
+                return self.send(200, extras.photo_bytes(int(m[1])), "image/jpeg")
+            m = re.fullmatch(r"/report/(\d+)", path)
+            if m:
+                return self.send(200, extras.report(int(m[1]), "ceny=0" not in self.path), "text/html; charset=utf-8")
+            if path == "/api/backup":
+                with extras.full_backup() as f:
+                    return self.send(200, f.read(), "application/zip",
+                                     [("Content-Disposition", 'attachment; filename="tankuj-kopia.zip"')])
             m = re.fullmatch(r"/api/export/(\d+)", path)
             if m:
                 return self.send(200, export_fuelio(int(m[1])), "text/csv; charset=utf-8",
@@ -223,6 +243,7 @@ class Handler(BaseHTTPRequestHandler):
                      "/manifest.json": ("manifest.json", "application/manifest+json"),
                      "/icon.svg": ("icon.svg", "image/svg+xml"),
                      "/icon.png": ("icon.png", "image/png"),
+                     "/more.js": ("more.js", "text/javascript; charset=utf-8"),
                      "/trip.js": ("trip.js", "text/javascript; charset=utf-8"),
                      "/leaflet.js": ("leaflet.js", "text/javascript; charset=utf-8"),
                      "/leaflet.css": ("leaflet.css", "text/css; charset=utf-8")}
@@ -240,11 +261,23 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("X-Tankuj") != "1":
                 return self.send(403, {"error": "Brak nagłówka"})
             n = int(self.headers.get("Content-Length") or 0)
+            path = urlparse(self.path).path
+            if path == "/api/restore" and self.command == "POST":
+                extras.restore(self.rfile, n)
+                return self.send(200, {"ok": True})
             if n > 5_000_000:
                 return self.send(413, {"error": "Plik za duży"})
             raw = self.rfile.read(n).decode("utf-8-sig")
             body = json.loads(raw) if raw else {}
-            path = urlparse(self.path).path
+            if path == "/api/photo" and self.command == "POST":
+                return self.send(200, {"id": extras.add_photo(body)})
+            m = re.fullmatch(r"/api/photo/(\d+)", path)
+            if m and self.command == "DELETE":
+                extras.cleanup(int(m[1]))
+                return self.send(200, {"id": int(m[1])})
+            m = re.fullmatch(r"/api/do/(\w+)", path)
+            if m and self.command == "POST":
+                return self.send(200, extras.action(m[1], body))
             if path == "/api/import" and self.command == "POST":
                 return self.send(200, import_fuelio(body["csv"], int(body.get("vehicle_id") or 0)))
             m = re.fullmatch(r"/api/(\w+)(?:/(\d+))?", path)
@@ -262,6 +295,8 @@ class Handler(BaseHTTPRequestHandler):
                     rid = insert(c, table, clean(table, body))
                 else:
                     return self.send(405, {"error": "Niedozwolone"})
+            if self.command == "DELETE":
+                extras.cleanup()
             self.send(200, {"id": int(rid)})
         except (ValueError, KeyError, TypeError, AttributeError, sqlite3.IntegrityError) as e:
             self.send(400, {"error": str(e)})
@@ -271,6 +306,9 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     drop_root()
     init()
+    extras.core = sys.modules[__name__]
+    extras.init()
+    threading.Thread(target=extras.worker, daemon=True).start()
     port = int(os.environ.get("PORT", 8000))
     print(f"Tankuj działa na porcie {port}")
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
